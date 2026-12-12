@@ -1,0 +1,758 @@
+##########################
+# 04/08/2026 version 1.0
+###########################  
+
+
+# esphome logs --device COM8  
+#   will wait for COM8 to open
+
+
+###################
+# esphome version
+###################
+# pip index versions ESPhome
+# pip uninstall ESPhome
+# pip install esphome==2026.7.0
+
+# .\esphome_2026_7_4\Scripts\activate
+# Version: 2026.7.4
+
+
+###################
+# board used.
+###################
+# https://shop.m5stack.com/products/m5sticks3-esp32s3-mini-iot-dev-kit
+# https://docs.m5stack.com/en/core/StickS3
+
+####################
+# espboard: pinout, ESPhome config
+####################
+#https://www.espboards.dev/esp32/reterminal-e1001/#pinout
+
+
+
+################################
+# YAML Configuration in ESPHome. 
+################################
+# https://esphome.io/guides/yaml
+
+################################
+# M5Stack ESPHome Integrations
+################################
+# https://github.com/m5stack/esphome-yaml
+# https://docs.m5stack.com/en/homeassistant/overview    ==> better
+
+
+##############################################
+# ESPHome Device Configuration Repository.  LOOK FOR YAML EXAMPLE 
+##############################################
+# https://devices.esphome.io/
+# https://devices.esphome.io/devices/m5stack-m5stickc-plus/
+# https://devices.esphome.io/devices/m5stack-m5stickc-plus2/
+# https://devices.esphome.io/devices/m5stack-atoms3-lite/
+
+
+#############################
+# LIST of ALL ESPhome COMPONENTS
+#############################
+# https://esphome.io/components/
+
+########################
+# ressources, github, articles
+########################
+# https://github.com/Csontikka/esphome-tailscale
+
+# https://github.com/slochewie/M5StickS3-MQTT-Counter/blob/main/m5StickS3-mqtt-counter.yaml
+# https://github.com/charrus/m5stick_ha_voice 
+
+
+
+#####################
+# substitutions
+# name: ${name}  or $name
+#####################
+
+# https://esphome.io/components/substitutions.html
+# The syntax for a substitution is based on bash and is case-sensitive: $substitution_key or ${substitution_key} (same).
+# Substitution must only consist of upper/lowercase characters, the underscore and numbers. The character '-' cannot be used.
+substitutions: 
+
+
+  ###################
+  # GENERIC Substitutions
+  ###################
+  
+  # unique basename for all device. Valid characters are: abcdefghijklmnopqrstuvwxyz0123456789-_ (lowercase, no spaces)
+  # AVOID _ WARNING 'ble_proxy-salle': Using the '_' (underscore) character in the hostname is discouraged as it can cause problems with some DHCP and local name services
+  # !!! NO UPPERCASE for name
+  basename: "tailscale" 
+  suffix: "-1"  # change this to make entities unique
+  
+  area: "salon" #  avoid _. used by HA IMPORTANT. THIS WILL BE USED AS THE "ROOM" REPORTED BY THIS TRACKER
+  project: "pabou.tailscale"  # used in HA devices: manufacture pabou, model units3cam
+  esphome_comment: "Tailscale on ESP32 S3"
+  
+  name: "$basename$suffix" 
+  friendly_name: "$basename$suffix" 
+  my_name: "PABOU$name"  # custom, used for instance in presence name 
+
+  APP: tailscale  # dir under APP containing all app specific yaml  
+  
+  
+  ###################
+  # HARDWARE specific Substitutions
+  ###################  
+  
+  esp_model: "esp32s3"  # "esp32s3"  "esp32c3"
+  flash_size: 8MB # One of 2MB, 4MB, 8MB, 16MB or 32MB. Defaults to 4MB
+  log_level: DEBUG   
+  build_framework: esp-idf
+  psram_mode: octal  # quad, hex, octal, error in log if wrong
+  
+  
+  ###################
+  # APPLICATION specific Substitutions
+  ################### 
+  # used somewhere else in all yamls
+  
+  #nas_ip: 192.168.1.187   ping does not work, use http request
+  
+  nas_mac: "00:11:32:BF:81:E8" # MAC Address must consist of 6 : (colon) separated parts 
+  
+  # an endpoint which should respond to get with 200
+  # curl does not work (need javascript) but http request does
+  # does not care about content returned, just 200 code
+  nas_test_up_url: "http://192.168.1.187:13838" 
+  #nas_test_up_url: "http://192.168.1.221:80"
+  
+  # restartable timer. automatic NAS shutdown when timer pops (optional home assistant overwrite)
+  # to be configured with sensible value, ie 30mn, 1h. 
+  # NOTE: pressing start session button will RESTART this timer
+  # used by delay inside script. in sec
+  timer_sec: 1800    # 30mn
+  
+  # if NAS is not ready, wait for NAS to boot and media application to start before testing it is ready
+  delay_nas_boot: 240s # 
+  
+  # http get on this url perform shutdown
+  # a flask app on the NAS will perform sudo shutdown -h now
+  # it has rigth credential (either started as root, or using sudoers.d/)
+  # and is started at NAS boot
+  nas_shutdown_url: "http://192.168.1.187:13840/shutdown" 
+  
+  
+  ###############
+  # conditional packages
+  ################
+  # https://esphome.io/components/packages/#conditionally-including-a-package
+  #psram_: ${ psram if has_psram else {} }
+  #hw_uart_: ${ hw_uart if has_hw_uart else {} }
+  #ota_: ${ do_ota if has_ota else {} }
+  
+  
+  has_psram: true    # 
+  has_hw_uart: false # false = uses S3 JTAG
+  has_ota: false
+  
+  psram: !include reuse/psram.yaml
+  do_ota: !include reuse/ota.yaml  # esphome, web server  
+  hw_uart: !include APP/log/hw_uart_log.yaml
+
+
+#################
+# esp32
+#################
+# https://esphome.io/components/esp32.html
+# platform-specific options for the ESP32 platform
+
+# LOOK FOR YAML EXAMPLE 
+# https://devices.esphome.io/devices/m5stack-m5stickc-plus/
+# https://devices.esphome.io/devices/m5stack-m5stickc-plus2/
+# https://devices.esphome.io/devices/m5stack-atoms3-lite/
+
+
+esp32:
+  # The PlatformIO board ID that should be used
+  # Choose the appropriate board from this list :  (note v5.3)
+  #  https://registry.platformio.org/platforms/platformio/espressif32/boards?version=5.3.0
+
+  # This only affects pin aliases, flash size and some internal settings; 
+  # if unsure or you cannot find your exact board, using a generic board (from Espressif) 
+  #  such as esp32dev almost always works just fine.
+  
+  ###########
+  # S3 
+  ###########
+  #board: esp32s3box
+  #board: esp32-s3-devkitc-1   # atom S3 lite
+  
+    
+  ###########
+  # ESP32 
+  ###########
+  
+  # One of esp32, esp32s2, esp32s3, esp32s31, esp32c2, esp32c3, esp32c5, esp32c6, esp32c61, esp32h2, esp32h4, esp32h21 or esp32p4
+  variant: $esp_model
+  
+  ############## BOARD NOT RECOMMENDED ANYMORE
+  # The PlatformIO board ID that should be used. Choose the appropriate board from this list
+  # https://registry.platformio.org/platforms/platformio/espressif32/boards
+  
+  # This only affects pin aliases and some internal settings; 
+  # This setting is no longer recommended, variant should be used instead.
+
+  # This only affects pin aliases, flash size and some internal settings;  
+  # if unsure or you cannot find your exact board, using a generic board (from Espressif) such as esp32dev almost always works just fine.
+  
+  #  from platformio registry, search board name, beware space, -  ..
+  #  eg esp32-s3-b   returns  Espressif ESP32-S3-Box
+  #  hoover to name and copy boardid, eg esp32s3box
+  #board: esp32s3box # esp32-s3-box-3
+  #board: esp32-s3-devkitc-1   # atom S3 lite
+  #board: esp32dev    #  works with 5MP cam
+  #board: esp32-s3-devkitc-1 # atom S3 lite 
+  ############## BOARD NOT RECOMMENDED ANYMORE
+  
+  
+  cpu_frequency: 240Mhz # Defaults to the maximum supported frequency for the variant.
+  #flash_size: 4MB 
+  flash_size: $flash_size
+  
+  # The timeout applied to the ESP-IDF task watchdog. 
+  # If a subscribed task fails to feed the watchdog within this period, the device will reboot. 
+  # Useful for power-managed devices or long blocking operations that need extended watchdog windows. 
+  # Defaults to 5s, valid range is 5s to 60s. 
+  # Note: OTA updates temporarily raise the watchdog to 15s when the configured timeout is below that threshold.
+  
+  # task_wdt: Task watchdog got triggered. The following tasks/users did not reset the watchdog in time:
+  # will reboot
+  # see also http specific timeout and watchdog_timeout
+  
+  #  [watchdog_timeout] is an invalid option for [esp32]    2026.4.5
+  watchdog_timeout: 5s
+  
+  
+  # https://esphome.io/components/esp32/#partitions
+  # By default, ESPHome automatically generates a partition table based on flash_size
+  # https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/partition-tables.html
+  #partitions: partitions_custom_16mb.csv
+  #partitions: partitions_custom_8mb.csv
+  
+  # https://esphome.io/components/esp32/#esp-idf-framework
+  framework:
+    type: $build_framework
+    version: recommended
+    log_level: ERROR
+   
+    #################
+    # ADVANCED  
+    #################
+    # https://esphome.io/components/esp32/#advanced-configuration
+    # https://esphome.io/components/esp32/#security
+    #advanced: # https://esphome.io/components/esp32/#advanced-configuration
+    #  enable_idf_experimental_features: yes
+    
+    
+    #################
+    # SDK CONFIG  (idf)
+    #################
+    # Custom sdkconfig compiler options to set in the ESP-IDF project
+    # https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-reference/kconfig-reference.html
+        
+    sdkconfig_options:
+    
+      CONFIG_COMPILER_OPTIMIZATION_PERF: y
+      CONFIG_ESP32_DEFAULT_CPU_FREQ_240: y
+      
+      #CONFIG_PARTITION_TABLE_CUSTOM: "y"
+      #CONFIG_PARTITION_TABLE_CUSTOM_FILENAME: "partitions_custom_8mb.csv"
+      
+      #CONFIG_ESPTOOLPY_FLASHSIZE_16MB: "y" 
+      
+      CONFIG_MQTT_USE_CUSTOM_CONFIG: "y"  # https://github.com/youkorr/s3_vision#mqtt-buffer-size
+      CONFIG_MQTT_BUFFER_SIZE: "32768"     # 32 KB - plenty for 320x240 JPEG b64
+      
+      #CONFIG_UART_ISR_IN_IRAM: y
+      #ESP_MODEM_CMUX_DEFRAGMENT_PAYLOAD: n
+      #ESP_MODEM_USE_INFLATABLE_BUFFER_IF_NEEDED: y
+      #ESP_MODEM_CMUX_USE_SHORT_PAYLOADS_ONLY: y
+      #CONFIG_ESP_TASK_WDT_TIMEOUT_S: "60"
+ 
+    
+    # to use esp-idf, pip install setuptools (esphome run will create venv)
+    # idf ligther, when using ble, or flash memory size issues
+    
+    # idf: Flash: [=======   ]  74.8% (used 1371797 bytes from 1835008 bytes)
+    # arduino: Flash: [==========]  108.8% (used 1569141 bytes from 1441792 bytes)
+    
+    # When switching from arduino to esp-idf, make sure to update the device with a serial cable 
+    # as the partition table is different between the two frameworks as Over-the-Air Updates updates will not change the partition table.
+    
+###############
+# preferences
+###############
+# https://esphome.io/components/esphome/#preferences-component 
+# store data in the flash memory which is persisted across device reboots, e.g. the latest state of a light or the accumulated energy used by an appliance.
+# see restore_mode
+# see restore_value: yes  for globals and template sensor
+
+preferences:
+
+  # This setting helps to prevent rapid changes to a component from being quickly written to the flash and wearing it out. 
+  # Defaults to 1min. Set to never to disable this feature.
+  # 0s to commit the changes to flash as soon as possible, however, be aware that this may lead to increased flash wearing 
+  
+  # every 1mn  
+  #12:51:45 [D] [preferences:254] Writing 2 items: 0 cached, 2 written, 0 failed
+  #12:52:45 [D] [preferences:254] Writing 1 items: 0 cached, 1 written, 0 failed
+
+  flash_write_interval: 1min 
+  
+  # Compiles RTC (Real-Time Clock) memory-backed preference storage into your build 
+  #   even if no other component explicitly requests it.
+  #rtc_storage:
+     
+
+##############
+# Esphome
+##############
+# https://esphome.io/components/esphome
+
+#AUTOMATIONS: on_boot, on_shutdown, on_loop
+
+esphome:
+
+  # network name, ie overkill.local
+  # in HA, ESPHome bluetooth_proxy kitchen 2855e4 shows in DISCOVERED integration
+  # Valid characters are: abcdefghijklmnopqrstuvwxyz0123456789-_ (lowercase, no spaces).
+  # Using the '_' (underscore) character in the hostname is discouraged as it can cause problems with some DHCP and local name services
+  # prefix . do not use UPPER, as esphome's name does not support
+  # no space
+  
+  #name: $basename-$area # too heavy, but make sure basename is unique, or use real area
+  # MAC address not added there, need to be unique
+  # name: "proxy-${area}" [C][mdns:117]:   Hostname: proxy-first-floor-332b14
+  name: $name
+  
+  #  Additional text information about this node. Only for display in UI.
+  comment: $esphome_comment
+  
+  name_add_mac_suffix: false # Appends the last 3 bytes of the mac address , only for network name
+    
+  # area sent to the frontend. It is used by Home Assistant as the area / zone which the node belongs to.
+  # area used when integrating in HA
+  #avoid _ first-floor
+  area: $area
+  
+  # names are used where appropriate in Home Assistant
+  # friendly name used in HA.  as prefix to sensor name, in dashboard: proxy kitchen 2855e4 Reset Reason
+  # sent to the frontend.
+  # It is used by Home Assistant as the integration name, device name, and is automatically prefixed to entities where necessary.. prefix for entity name in HA
+  friendly_name: $friendly_name 
+  
+  min_version: 2026.4.5 # The minimum ESPHome version required to compile this configuration
+
+  # It is currently only exposed via the logger, mDNS and the device_info response via the native API.
+  # Device info my_bluetooth_proxy, by pabou, Firmware: 1.1.0 (ESPHome 2024.7.2)
+  project:  
+    # used in HA devices: manufacture pabou, model units3cam
+    name: $project # "pabou.units3cam" 
+    version: 1.1.0  
+       
+  # automation. By default, it is executed after everything else is already set up. You can however change this using the priority parameter.
+  # on_boot (Optional, Automation): An automation to perform when the node starts
+  # https://esphome.io/components/esphome/#on_boot
+  
+  # 250.0 : At this priority, WiFi is initialized.
+  # 200.0 : Network connections like MQTT/native API are set up at this priority.
+  # -100.0 : At this priority, pretty much everything should already be initialized.
+  
+  on_boot:
+    - priority: 250 
+      then:
+        - logger.log: "on_boot: priority 250. WiFi is initialized"
+      
+    - priority: -100
+      then:
+        - if:
+            condition:
+              lambda: 'return true;'
+            then: 
+              - logger.log: "running on_boot automation (-100). At this priority, pretty much everything should already be initialized"
+            
+            #- mqtt.publish:
+            #  topic: device/${name}/sensor/config
+            #  retain: true
+            #  payload: |-
+            #        {"component":"sensor","name":"ESP32 face detection",} 
+            
+      ####################
+      # can use package for app specific on_boot
+      ####################  
+      
+
+      
+  # This automation will be triggered when the ESP is about to shut down. Shutting down is usually caused by too many WiFi/MQTT connection attempts, 
+  # Over-The-Air updates being applied or through the Deep Sleep Component.
+  on_shutdown: 
+    priority: 700
+    then:
+      - logger.log: "running on_shutdown automation. too many wifi/MQTT, OTA or Deep Sleep"
+ 
+  
+ 
+###################################################### 
+##################
+# SELECT EXTERNALS COMPONENTS, per target application
+##################
+######################################################
+# https://esphome.io/components/external_components/
+
+external_components: !include APP/$APP/components.yaml
+
+  
+#########################################################
+#####################
+# SELECT PACKAGES, per target application
+#####################
+##########################################################
+
+# packages located in:
+#    reuse   (generic)
+#    ble
+#    camera
+#    mqtt
+#    display
+#    APP (devices, logic, log)
+
+# https://esphome.io/components/packages.html
+# https://esphome.io/guides/yaml/#packages
+
+# Only unique pieces of your configuration remain
+# !include to “bring in” packages
+# variables can be provided to them
+# packages: feature is preferred over the <<: !include  
+# intelligently merges config sections
+
+# https://esphome.io/components/packages/#conditionally-including-a-package
+# this conditionally includes a PACKAGE, not a condition for a specific mapping
+
+
+  ##################
+  # Packages as Templates
+  ##################
+  # https://esphome.io/components/packages/#packages-as-templates
+  # variables can be provided to them. 
+  # This means that packages can be used as templates, allowing complex or repetitive configurations to be stored in a package file and then incorporated into the configuration more than once.
+  # ESPHome’s !include accepts a list of variables that can be substituted within the included file.
+  
+        #  bla: !include
+        #    file: bla.YAML
+        #    vars:
+        #      var1: toto
+        #      var2: titi
+              
+        #  in bla.YAML
+        #  name: ${var1} Garage Door Switch
+
+  ##################
+  # conditionally include A PACKAGE
+  ##################
+  # https://esphome.io/components/packages/#conditionally-including-a-package
+
+packages:
+  # https://esphome.io/guides/yaml/#yaml-include
+  
+  #################
+  # generic
+  #################
+  common_: !include reuse/common.yaml #  DEBUG, safe mode
+  #common_button: !include reuse/common_buttons.yaml #  restart, safe mode, shutdown
+  
+  # Found multiple SNTP configurations but id is inconsistent
+  # The package ships its own SNTP time source (time: platform: sntp with id: tailscale_time) 
+  # https://github.com/Csontikka/esphome-tailscale#found-multiple-sntp-configurations-but-id-is-inconsistent-at-validation
+  # REMOVE if tailscale component included
+  #time_: !include reuse/time.yaml # default, sntp
+  
+  api_: !include reuse/api.yaml  # HA native api, user defined action, 
+  
+  wifi_: !include reuse/wifi.yaml  # IP, Access Point. check to configure static IP, ap, captive portal
+  # can use app specific on_xxx package  
+  
+  #web_server: !include reuse/web_server.yaml 
+  #sun_: !include reuse/sun.yaml  
+
+
+  ###############
+  # conditional packages
+  ################
+  # https://esphome.io/components/packages/#conditionally-including-a-package
+  psram_: ${ psram if has_psram else {} }
+  hw_uart_: ${ hw_uart if has_hw_uart else {} }  
+  #ota_: ${ do_ota if has_ota else {} }
+  
+  
+  ###############
+  # remote packages
+  ###############
+  # https://esphome.io/components/packages/#remotegit-packages
+  # shorthand form github://username/repository/[folder/]file-path.yml[@branch-or-tag]
+  
+  tailscale:
+    url: https://github.com/Csontikka/esphome-tailscale
+    ref: main
+    
+    # create ALL entities in ESPhome
+    # https://github.com/Csontikka/esphome-tailscale/blob/main/packages/tailscale/tailscale.yam
+    #files: [packages/tailscale/tailscale.yaml]  
+
+    # no entity creation. done in another yaml
+    files: [packages/tailscale/tailscale-core.yaml] 
+    
+    refresh: 1d  # 0s 1d The interval at which the content from the repository should be refreshed.
+    
+    
+    # files: [packages/tailscale/tailscale-core.yaml] 
+    # which loads the component without auto-registering any entities. 
+    # You then declare only the ones you want yourself 
+    #     (any combination of binary_sensor, text_sensor, sensor, switch, text, button blocks under platform: tailscale). 
+    # Useful when you want a clean web UI focused on your own sensors and switches.
+    # https://github.com/Csontikka/esphome-tailscale/blob/main/packages/tailscale/tailscale.yaml    
+  
+  
+  
+  
+  ######################
+  # APP specific logging
+  ######################  
+  # level set in substitution
+  # hw uart defined as conditional package
+  
+  #log: !include APP/log/default_log.yaml 
+  log: !include APP/$APP/log.yaml 
+  
+  
+  
+  ############################
+  # number (template, homeassistant), select (template)
+  ############################
+  #generic_select: !include reuse/generic/generic_select.yaml 
+  
+  ############################
+  #  switch, output, ligth, button
+  ############################
+  #generic_device: !include reuse/generic/generic_devices.yaml  
+  
+  ############################
+  # text sensor, sensor, binary sensor
+  ############################
+  #generic_sensors: !include reuse/generic/generic_sensors.yaml
+  
+  ############################
+  # interval
+  ############################
+  #interval: !include reuse/interval.yaml 
+
+  ###############
+  # HA integration
+  ###############
+
+  ############################
+  # esphome custom event (event definition, triggering from ESPhome and HA side)
+  ############################
+  #event: !include reuse/ha_custom_event.yaml   # esphome custom event
+  
+  ############################
+  # homeassistant events, actions
+  ############################
+  #ha_actions: !include reuse/ha_actions.yaml #  
+ 
+  ############################
+  # homeassistant sensors
+  ############################
+  #ha_sensors: !include reuse/ha_sensor.yaml #  text, sensor, binary, number, switch
+  
+  ############################
+  # homeassistant user defined actions
+  ############################
+  #ha_user_defined_actions: !include reuse/ha_user_defined_actions.yaml #  text, sensor, binary, number, switch
+  
+
+
+  ############################
+  # http request
+  ############################
+  http: !include reuse/http_request.yaml 
+  
+  ############################
+  # script (eg pushover) . required http 
+  ############################
+  #pushover: !include reuse/script_pushover.yaml 
+  
+ 
+  ########################
+  # ble: tracker, on_adv, sensors, proxy, MAC, client
+  ########################
+  
+  # tracker
+  #ble_tracker: !include ble/ble_tracker.yaml
+  
+  # debug print on_advertized, filtered by MAC address
+  #ble_tracker_on_advertize: !include APP/BMS/ble_tracker_on_advertize.yaml
+
+  # typically s23, tab9, tile pabou, tile lili
+  # ble_presence, ble_rssi.  APP specific 
+  # per MAC can define:
+  # binary sensor:  presence (mac, uuid)
+  # sensor: rssi (mac, uuid)  
+  # ==> not sure we can use both tracker sensor and client sensor (eg for rssi)
+  # anyway presence sensor is not needed for stationary devices
+  #ble_tracker_sensors: !include APP/BMS/ble_tracker_sensors.yaml   
+  
+  # proxy configuration (see: active: xx)
+  #ble_proxy: !include ble/ble_proxy.yaml
+  
+  
+  # just a list of MAC address 
+  #   of BLE sensors which are expected to send advertizement (ie button, etc ..)
+  # used by ble client (open connection, eg BMS)
+  # used by ble tracker 
+  #   on_ble_advertise:  
+  #   ble presence and rssi sensor (one per mac)  
+  #ble_mac: !include ble/ble_mac.yaml 
+  
+  # eg for BMS. incl rssi sensor
+  #ble_client: !include ble/ble_client.yaml
+  
+  
+  
+  #######################
+  # fonts, colors
+  #######################
+  fonts: !include APP/$APP/fonts.yaml # font, icon, colors
+  
+  
+  #######################
+  # image
+  #######################
+  #image: !include reuse/image.yaml
+  
+  
+  ##############
+  # MQTT   CLIENT, SENSORS, SECRETS
+  ##############
+  # do not forget to comment api if you want to use mqtt to publish sensor update to a REMOTE Home Assistant host
+  
+  # CLIENT: 
+  # broker config, discovery, birth/will/shutdown topics and payload
+  #  ===> WARNING: if discovery is enabled, non internal entities will appeat twice in HA (ESPhome and MQTT integration)
+  # on connect:, disconnect:
+  # on message: (topic), on urgent message:, on json message:
+    # on_connect/disconnect, on_(json)message (aka subscribe) on custom topic
+    # can do mqtt.publish as action in on_message
+  
+  # uses ${xxx} ip, port, user, password from mqtt_broker_secret
+  #mqtt: !include mqtt/mqtt_client.yaml  
+  
+  # CLIENT SECRETS (ip; port, password):
+  # either simple mapping in a "secret" file, and use like password: !secret wifi_password, BUT not sure of path of the expected secret file (vs ESPhome base, vs where the file using !secret is etc ..)
+  # wifi.yaml does xxxx: !secret ssid_1   and wifi.yaml and secret.yaml are in the same dir (reuse)
+  
+  # or use substitutions, and then use with ${xxxx} anywher it is needed in yaml. 
+  # in that case need to !include the file containing substitutions. 
+  # this method is PATH independant
+  
+  #mqtt_c: !include mqtt/mqtt_broker_secret.yaml 
+  
+  
+  # ESPhome SENSORS 
+  # created with publishing to a given topic
+  # text and floating point sensor (subscribe)
+  # those sensor will propage to HA
+  #mqtt_s: !include mqtt/mqtt_ESPhome_sensor.yaml  
+  
+  
+  ####################
+  # APP specific i2c/spi, display, camera
+  ####################
+  
+  ################
+  # i2c, SPI. APP specific
+  ################
+  bus: !include APP/$APP/i2c_spi.yaml 
+
+ 
+  ##################
+  # display (incl touch)   APP specific BOTH display and lambda
+  ##################
+ 
+  #display: !include display/APP/ssd1306/ssd1306_ecs.yaml
+  #display: !include display/ESP32S3box3_display.yaml
+  display: !include APP/$APP/display.yaml
+  
+  ############################
+  # camera.  APP specific
+  ############################
+  
+  #cam: !include camera/camS3.yaml
+  #cam_extra_sensors: !include camera/camS3_extra_sensors.yaml  # api user defined action, ligth, switch, output
+  #cam_web_server: !include camera/camera_web_server.yaml # port for stream and snapshot
+  
+  #cam: !include camera/m5camera.yaml  # ESP32 4MB flash, 4PM PSRAM, EOL
+  #cam: !include camera/camTimer.yaml  # ESP32 4MB flash, 8PM PSRAM, low power.  X, F (3MP, 270mah)
+  
+  #cam: !include camera/cam_ATOMS3R_M12.yaml
+  
+  ######################
+  # APP specific devices/logic 
+  ######################
+  # what is really specific to APP
+  # either or platform (eg GPIO) or behavior (on_xxxx)
+  # this is generic up to a point
+  # EDIT FOR HW and APP behavior BEFORE COMPILING
+  # each in its own dir, to reuse/custom
+      
+  on_boot: !include APP/$APP/on_boot.yaml  
+  #wifi_on_app:  
+  
+  # custom port
+  web_server: !include APP/$APP/web_server.yaml  # 
+  
+  # include subset of entities (listed in web UI)
+  entities_: !include APP/$APP/tailscale_entities.yaml  
+  
+  ui_: !include APP/$APP/ui.yaml  # 
+  sensors_: !include APP/$APP/sensors.yaml  # power management
+  
+  app_: !include APP/$APP/APP.yaml   # start tailscale
+  
+  web_sorting: !include APP/$APP/web_sorting.yaml  
+ 
+  script1_:       !include APP/$APP/script_test_url.yaml
+  script2_:       !include APP/$APP/script_restartable_timer.yaml
+  
+  script3_:       !include APP/$APP/script_shutdown_nas.yaml
+  script4_:       !include APP/$APP/script_test_nas_up.yaml
+ 
+   
+  #custom_event_: !include APP/$APP/ha_custom_event.yaml  # not used, limit dependancies on HA
+  
+  #ha_actions: !include APP/BMS/bms_ha_actions.yaml   # esphome trigger events, action in HA
+  #ha_user_defined_actions: !include APP/BMS/bms_ha_user_defined_actions.yaml # runs on esphome, available in  HA automation
+  
+  
+###############
+# global variables PER APP
+###############
+# https://esphome.io/components/globals.html
+# to share a global variable across multiple lambdas, eg states
+
+# restore value: Whether to try to restore the state on boot up  (RTC)
+# initial value: to initialize this variable if the state can not be restored or if state restoration is not enabled. 
+#    needs to be wrapped in quotes
+
+# LAMBDA: if (id(my_global_int) > 5) id(my_global_int) += 10;
+# ACTIONS: globals.set change the value of a global variable without having to use the lambda syntax. 
+
+# id(my_global_int)

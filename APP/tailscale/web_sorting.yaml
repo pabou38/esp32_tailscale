@@ -1,0 +1,23 @@
+
+web_server:
+# https://esphome.io/components/web_server/#entity-grouping
+# web_server:
+#      sorting_group_id: sorting_bms
+
+# Groups with a smaller sorting_weight will be displayed first.
+  
+#  SEPARATE pannel in web ui (sensor and control, configuration, diagnostic)
+#  name is tab name in UI
+
+  sorting_groups:
+    - id: sorting_user
+      name: "user session"
+      sorting_weight: 10  # Groups with a smaller sorting_weight will be displayed first.
+      
+    - id: sorting_timer
+      name: "restartable session timer"
+      sorting_weight: 15  # Groups with a smaller sorting_weight will be displayed first.
+      
+    - id: sorting_internal
+      name: "not for you"
+      sorting_weight: 20  # Groups with a smaller sorting_weight will be displayed first.

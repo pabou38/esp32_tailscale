@@ -1,0 +1,370 @@
+###############
+# wifi
+# static ip
+# access point
+# captive portal
+###############
+
+# https://esphome.io/components/wifi.html
+
+
+# TRIGGERS
+# https://esphome.io/components/wifi/#on_connect--on_disconnect-trigger
+#on_connect (Optional, Automation): An action to be performed when a connection is established.
+#on_disconnect (Optional, Automation): An action to be performed when the connection is dropped.
+
+# ACTIONS
+# https://esphome.io/components/wifi/#actions
+# wifi.disable, wifi.enable, wifi.configure
+
+# CONDITIONS
+# https://esphome.io/components/wifi/#wifi-connected-condition
+# wifi.connected, wifi.enabled, wifi.ap_active
+# !id(wifi_id).is_disabled().
+# id(wifi_id).is_ap_active()
+
+# Some components such as Captive Portal, Improv Serial and Esp32 Improv enable the user to send and 
+#  save Wi-Fi credentials to the device.
+# Beginning in 2022.11.0, as long as no credentials are set in the config file, 
+#   and firmware is uploaded without erasing the flash (via OTA), the device will keep the saved credentials.
+# https://esphome.io/components/wifi/#user-entered-credentials
+
+wifi:
+
+  id: wifi_interface
+  
+  # The amount of time to wait before rebooting when no WiFi connection exists. Can be disabled by setting this to 0s, 
+  # but note that the low level IP stack currently seems to have issues with WiFi where a full reboot is required 
+  # to get the interface back working. 
+  # Defaults to 15min. Does not apply when in access point mode.
+  reboot_timeout: 0s
+  
+  # fast connect
+  # If enabled, directly connects to WiFi network without doing a full scan first. 
+  # This can significantly improve connection times (thus reducing power consumption).
+  
+  # The downside is that this option connects to the first network the ESP sees, even if that network is very far away 
+  #  and better ones are available. 
+  # If multiple networks are configured, the last successfully connected one is tested first. 
+  # In case it fails, all networks are then tested one after the other in their declared order, starting with the first one in the list.
+  
+  # flash: survives power loss but wears flash a little on each save.
+  # rtc: stored in RTC memory, which survives software reboots and deep sleep but not power loss, and avoids flash wear.
+  #   A good fit for battery-powered devices that wake from deep sleep frequently.
+  # Defaults flash on ESP32
+  
+  # 2026.4.5 storage option does not seem to be available
+  # Expected boolean value, but cannot convert {'enabled': True, 'storage': 'rtc'} to a boolean. Please use 'true' or 'false'.
+  fast_connect:  true
+    #enabled: true
+    #storage: rtc
+    
+    
+  # For ESP32 only, requests that the WiFi libraries try to allocate memory from PSRAM. Defaults to false
+  #use_psram: true 
+  
+  enable_on_boot: true
+  
+  networks:
+    # Configure multiple WiFi networks to connect to, the best one that is reachable will be connected
+    # ESPHome will then attempt to connect to the one with the highest signal strength.
+    # To enable this mode, remove the ssid and password options from your wifi configuration and move everything under the networks key
+    
+    # PATH: !secret uses a file called secrets.yaml, in esphomebase/reuse so SAME dir as wifi.yaml 
+    # # auth_key: !secret tailscale_auth_key No such file or directory: 'APP\\tailscale\\secrets.yaml'
+    
+    
+    # PREVENT WIFI to connect, eg to test captive portal (flash and forget)
+    #  NO WIFI configured (and serial upload) seems to still use previously configured wifi (fast connect?)
+    #  configure wrong wifi rather
+    
+    #- ssid: !secret meaudre
+    #  password: !secret meaudre_password
+      
+    - ssid: !secret grenoble
+      password: !secret grenoble_password
+      
+    #- ssid: !secret aouste
+    #  password: !secret aouste_password
+  
+  
+  ###########
+  # IP
+  ############
+  # if manual IP present, static IP
+  
+  #manual_ip:
+  #  static_ip: 192.168.1.238
+  #  gateway: 192.168.1.1
+  #  subnet: 255.255.255.0
+  #  dns1: 192.168.1.1
+  #  dns2: 8.8.8.8
+
+
+
+  ###########
+  # AP
+  ############
+  # Enable an access point mode on the node.  
+  # Additionally, you can specify both a “normal” station mode and AP mode at the same time. 
+  #   This will cause ESPHome to only enable the access point when no connection to the WiFi router can be made.
+  # Enable fallback hotspot (captive portal) in case wifi connection fails
+  # After 1 minute of unsuccessful WiFi connection attempts
+  #  navigate to http://192.168.4.1/
+  
+  #  Adresse IPv4. . . . . . . . . . . . . .: 192.168.4.100
+  
+  ap:
+   ssid: "esphome fallback"
+   password: "meaudre2013"
+   channel : 1
+   # The time after which to enable the configured fallback hotspot. Can be disabled by setting this to 0s, 
+   #  which requires manually starting the AP by other means (eg: from a button press). Defaults to 90s.
+   #  give enough time for wifi (if configured) to connect
+   #  if too short, AP messes starts, wifi connect , mess mess with web server ???? WTF
+   ap_timeout: 60s
+   
+   # One of fallback, always_on or wisp. Defaults to fallback
+   # ap_mode: wisp an ESP32 runs an access point whose clients get an address from the node and have their traffic routed (NAT) 
+   #  through an upstream connection: the router it joins as a station, which makes the node a WiFi repeater,
+   #ap_mode: fallback  
+   
+   
+#  AP is DISABLED when wifi is connected, so any browser will disconnect and reconnect to main wifi
+   
+#[09:09:13.738][I][captive_portal:060][httpd]: Requested WiFi Settings Change:
+#[09:09:13.738]  SSID='Freebox-382B6B'
+#[09:09:13.739]  Password='3kdtkq36bhq9nx9xq25z5c'
+#[09:09:17.658][D][wifi:231]: ip address changed: 192.168.1.167
+#[09:09:17.659][I][wifi:1609]: Connected
+#[09:09:17.660][D][wifi:1626]: Disabling AP  
+   
+###################
+# triggers
+###################  
+# https://esphome.io/components/wifi/#on_connect--on_disconnect-trigger
+# move app specific to separate package yaml file. different behavior based on application 
+
+  on_connect:
+    - logger.log: WiFi is connected!
+    - if:    
+        condition:
+          # The lambda equivalent for this is id(wifi_id).is_connected().
+          wifi.connected:
+        then:
+          - logger.log: WiFi is really connected!
+    
+  on_disconnect:
+    - logger.log: WiFi is disconnected! 
+
+
+#################
+# wifi sensors
+#################
+# dbm, bars (lambda), 
+# IP address, ssid, MAC
+# wifi quality, device name (template)
+
+sensor:
+  # https://esphome.io/components/sensor/wifi_signal.html
+  # These values are always negative and the closer they are to zero, the better the signal is.
+  
+  # log every x sec
+  #[10:58:47][D][sensor:094]: 'unitcams3 camera WiFi Signal': Sending state -67.00000 dBm with 0 decimals of accuracy
+  
+  
+  # access in LAMBDA
+  #ESP_LOGD("dallas", "Signal: %d dBm", (int)id(wifi_dbm).state);
+  # [16:58:58.332][D][dallas:152]: Signal: -42 dBm
+ 
+  
+  - platform: wifi_signal
+    name: "WiFi dBm"
+    id: wifi_dbm  # add id to use from lambda
+    update_interval: 60s
+    internal: true
+   
+    #device_class: 
+    unit_of_measurement: "dBm"
+    #state_class:
+    
+    entity_category: "diagnostic" # config, ie  can change, or diagnostics ??
+    
+  
+  # https://esphome.io/components/copy.html
+  # The copy component can be used to copy an existing component (like a sensor, switch, etc.) and create a duplicate mirroring the source’s state and forwarding actions such as turning on to the source.
+  
+  - platform: copy 
+    source_id: wifi_dbm
+    name: "WiFi bars"
+    
+    #device_class: 
+    unit_of_measurement: "bars"
+    entity_category: "diagnostic"
+    
+    # https://esphome.io/components/sensor/index.html#sensor-filters
+    # pre-process sensor values before sending them to Home Assistant.
+    # MANY, incl lambda
+    filters:
+      - throttle: 60s
+      
+      #- lambda: return min(max(2 * (x + 100.0), 0.0), 100.0);   # strength
+      
+      # convert to bars
+      - lambda: |-
+         
+          // if sensor, filter available and ned to return number , not str
+          int i = -1;
+        
+          if (x > -30) i=10;
+          else if (x > -50) i=4;
+          else if (x > -60) i=3;
+          else if (x > -70) i=2;
+          else if (x > -80) i=1;
+          else i=0;
+          
+          return(i);
+      
+         
+  
+
+#################
+# wifi text sensors
+#################
+  
+text_sensor:
+
+  # https://esphome.io/components/text_sensor/wifi_info.html
+  - platform: wifi_info
+
+    ip_address:
+      #ESP_LOGD("dallas", "ip: %s", id(ip_addr).state.c_str());
+      id: ip_addr
+      name: "IP Address"
+      icon: mdi:ip-network
+      entity_category: diagnostic
+      
+      on_value:
+        - then:
+            lambda: |-
+               //
+               ESP_LOGD("wifi", "ip address changed: %s", id(ip_addr).state.c_str());
+            
+      
+    ssid:
+      # ESP_LOGD("dallas", "ssid: %s", id(ssid).state.c_str());
+      id: ssid
+      name: "connected SSID"
+      icon: mdi:wifi-check
+      entity_category: diagnostic
+      
+    mac_address:
+      name: "MAC Address"
+      id: mac
+      entity_category: diagnostic
+      icon: mdi:access-point-network
+      
+      
+  
+  # use a template text sensor to convert dbm to str
+  - platform: template
+    name: "WiFi quality" 
+    update_interval: 60s
+    filters:
+      #- prepend: "wifi quality: "
+      
+    lambda: |-
+      // convert dbm to str
+      
+      float dbm = id(wifi_dbm).state;
+      
+      if (dbm > -30) return {"unbelievable"};
+      else if (dbm > -50) return {"excellent"};
+      else if (dbm > -60) return {"good"}; 
+      else if (dbm > -70) return {"fair"};
+      else return {"crap"};
+     
+
+  # device name     
+  - platform: template
+    name: "device name" 
+    update_interval: 60s  
+    id: device_name
+    internal: true    
+    lambda: |-
+      return {App.get_name().c_str()};
+      
+      
+###############
+# captive portal 
+###############
+# https://esphome.io/components/captive_portal/
+# The captive portal component in ESPHome is a fallback mechanism for when connecting to the configured WiFi fails
+# Enable fallback hotspot (captive portal) in case wifi connection fails
+# After 1 minute of unsuccessful WiFi connection attempts navigate to http://192.168.4.1/
+# In combination with the `ap` this allows the user to provision wifi credentials to the device.
+
+# In this web interface, you can manually override the WiFi settings of the device 
+#  (please note this will be overwritten by any subsequent serial upload so make sure to also update your YAML configuration).
+# Additionally, you can upload a new firmware file.
+
+# This component automatically enables OTA
+
+captive_portal:
+
+# select ssid, enter password. 
+# page says Saved. Connecting ..
+
+
+# [08:40:46.249][C][captive_portal:142]: Captive Portal:
+
+
+#[11:02:17.774][D][preferences:254]: Writing 1 items: 0 cached, 1 written, 0 failed
+#[11:02:17.775][D][wifi:1113]: Exiting cooldown early due to new WiFi credentials
+#[11:02:17.776][D][wifi:1891]: Retry phase: RESTARTING → RETRY_HIDDEN
+#[11:02:17.776][D][wifi:579]: Hidden candidate 'Freebox-382B6B' at index 0
+#[11:02:17.777][I][wifi:1128]: Connecting to 'Freebox-382B6B' (any) (priority 0, attempt 1/1 in phase RETRY_HIDDEN)...
+#[11:02:17.781][I][captive_portal:060][httpd]: Requested WiFi Settings Change:
+#[11:02:17.781]  SSID='Freebox-382B6B'
+#[11:02:17.782]  Password='3kdtkq36bhq9nx9xq25z5c'
+#[11:02:24.518][D][wifi:230]: ip address changed: 192.168.1.167
+#[11:02:24.519][I][wifi:1609]: Connected
+#[11:02:24.531][D][wifi:1626]: Disabling AP
+
+
+######################
+# networks
+######################
+# https://esphome.io/components/network/
+# The network component is a global configuration for all types of networks (WiFi, Ethernet).
+
+
+network:
+
+
+  # https://esphome.io/components/network/#multi-interface-support
+  #priority:
+  #  - wifi
+  
+  
+  # Explicitly enables or disables high-performance networking optimizations
+  # The network component can automatically apply optimized settings for components that require high throughput 
+  #   or low latency, such as media streaming
+  
+  # set buffers in lwIP TCP/IP stack and WiFi driver
+   #  based on whether PSram is garenteed  https://esphome.io/components/network/#psram-aware-optimizations
+ 
+  # Set to false to disable these optimizations if they cause memory issues on your device. 
+  # Defaults to component-driven behavior.
+  # https://esphome.io/components/network/#high-performance-networking
+  
+  enable_high_performance: true
+  
+  
+  # raise this if you see “TCP buffer full” warnings in the logs.
+  # ===> An explicit value here overrides the size chosen by enable_high_performance.
+  # framework default of 5744 bytes
+  # Accepts 2880 to 65535 bytes
+  # so prefer the smallest value that clears the warnings
+  
+  #tcp_send_buffer: 32kB

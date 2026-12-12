@@ -1,0 +1,234 @@
+
+#######################
+# application specific on_boot
+#######################
+# https://esphome.io/components/esphome/#on_boot
+
+# This automation will be triggered when the ESP boots up. 
+# By default, it is executed after everything else is already set up. 
+# You can however change this using the priority parameter. 
+
+# The priority to execute your custom initialization code.  Defaults to 600
+# A higher value means a high priority and thus also your code being executed earlier  
+
+# 800.0 : This is where all hardware initialization of vital components is executed. For example setting switches to their initial state.
+# 700  on wake ?  
+# 600.0 : This is where most sensors are set up.
+# 250.0 : At this priority, WiFi is initialized.
+# 200.0 : Network connections like MQTT/native API are set up at this priority.
+# -100.0 : At this priority, pretty much everything should already be initialized.
+
+# on_wake automations run after restored global variables have been loaded 
+#   and before on_boot automations with a priority below 700 (which includes the default priority of 600). 
+# This means an on_wake automation can update a global variable that an on_boot automation then uses.
+
+
+# After AtomS3R-M12 is powered on, GPIO18 must be pulled low before the hardware buses are initialized; 
+# otherwise, communication with the inertial sensor may fail. 
+# The following action runs at a high boot priority:
+
+esphome:
+  on_boot:  
+    - priority: -100
+      then:
+        - logger.log: "on boot -100 (all is initialized). turn on backligth. set defaul to template"
+        - light.turn_on:
+            id: backlight
+            brightness: 50%
+        
+        # template sensor have no default value
+        
+        
+        
+        # will display red rectangle on esp32 display ("NAS not ready or not tested"), ie can actually means unknown
+        # could use a 3 state sensor , ready, down or unknown
+        # text in red rectangle in display lambda
+        - binary_sensor.template.publish:
+            id: nas_up
+            state: !lambda 'return false;'
+            
+            
+        - text_sensor.template.publish:
+            id: info
+            state: "tailscale started. press start session"  
+
+
+        # timer limit 
+        # use substitution in lambda
+        # https://community.home-assistant.io/t/substitutions-in-lambda/172717/3
+        # need float
+        - sensor.template.publish:
+            id: timer_limit
+            # state: $timer_sec   / 60                 DOES NOT WORK expected float.
+            #state: $timer_sec   / 60.0  
+            state: !lambda |-
+               
+               // read substitutions into C++ variables first to have control over the variable type that I need:
+               //const std::string myStringVar = "${mySubst}";
+               const int myIntVar = ${timer_sec};
+               //const double myDoubleVar = ${mySubst};
+               
+               return (myIntVar / 60.0);
+            
+            
+            
+    ##############
+    # power management mystery
+    ###############
+    # https://github.com/charrus/m5stick_ha_voice/blob/master/m5stickc3plus.yaml
+    
+    # [D][main:214]: on boot 840 Power stuff
+    # [12:47:47.929][I][sticks3_power:043]: Initialising M5PM1 audio power
+    #[12:47:47.931][I][sticks3_power:111]: M5PM1 detected, ID=0x50
+    #[12:47:47.939][I][sticks3_power:143]: L3B enabled - powering ES8311
+    #[12:47:48.041][I][sticks3_power:155]: ES8311 now responds at 0x18, REG00=0x1F
+    
+            
+    - priority: 850
+      then:
+        - logger.log: "on boot 840 Power stuff"
+        - lambda: |-
+            ESP_LOGI("sticks3_power", "Initialising M5PM1 audio power");
+
+            // M5PM1 can NAK its first transaction after I2C sleep,
+            // so retry reads/writes a few times.
+            auto read_reg = [&](uint8_t reg, uint8_t &value) -> bool {
+              for (int i = 0; i < 3; i++) {
+                auto result = id(m5pm1).read_byte(reg);
+                if (result.has_value()) {
+                  value = result.value();
+                  return true;
+                }
+                esphome::delay(5);
+              }
+              return false;
+            };
+
+            auto write_reg = [&](uint8_t reg, uint8_t value) -> bool {
+              for (int i = 0; i < 3; i++) {
+                if (id(m5pm1).write_byte(reg, value)) {
+                  return true;
+                }
+                esphome::delay(5);
+              }
+              return false;
+            };
+
+            auto update_reg =
+                [&](uint8_t reg, uint8_t mask, bool set) -> bool {
+              uint8_t value;
+
+              if (!read_reg(reg, value)) {
+                ESP_LOGE(
+                  "sticks3_power",
+                  "Unable to read M5PM1 register 0x%02X",
+                  reg
+                );
+                return false;
+              }
+
+              if (set) {
+                value |= mask;
+              } else {
+                value &= ~mask;
+              }
+
+              if (!write_reg(reg, value)) {
+                ESP_LOGE(
+                  "sticks3_power",
+                  "Unable to write M5PM1 register 0x%02X",
+                  reg
+                );
+                return false;
+              }
+
+              return true;
+            };
+
+            // Confirm PMIC
+            uint8_t device_id = 0;
+
+            if (!read_reg(0x00, device_id)) {
+              ESP_LOGE(
+                "sticks3_power",
+                "M5PM1 did not respond"
+              );
+              return;
+            }
+
+            ESP_LOGI(
+              "sticks3_power",
+              "M5PM1 detected, ID=0x%02X",
+              device_id
+            );
+
+            // Disable M5PM1 I2C idle sleep.
+            // This is also done by M5Stack's M5PM1::begin().
+            write_reg(0x09, 0x00);
+
+            // Disable PMIC watchdog
+            write_reg(0x0A, 0x00);
+
+            // -------------------------------------------------
+            // PYG2 -> L3B power rail
+            //
+            // GPIO2 function field = bits 5:4 in GPIO_FUNC0.
+            // 00 = ordinary GPIO.
+            // -------------------------------------------------
+
+            // GPIO2 -> ordinary GPIO
+            if (!update_reg(0x16, 0x30, false)) return;
+
+            // GPIO2 -> output
+            if (!update_reg(0x10, 0x04, true)) return;
+
+            // GPIO2 -> push-pull
+            if (!update_reg(0x13, 0x04, false)) return;
+
+            // GPIO2 HIGH -> L3B ON
+            if (!update_reg(0x11, 0x04, true)) return;
+
+            ESP_LOGI(
+              "sticks3_power",
+              "L3B enabled - powering ES8311"
+            );
+
+            // Give the rail and codec time to stabilise.
+            esphome::delay(100);
+
+            // Check that the ES8311 now answers.
+            auto codec = id(es8311_probe).read_byte(0x00);
+
+            if (codec.has_value()) {
+              ESP_LOGI(
+                "sticks3_power",
+                "ES8311 now responds at 0x18, REG00=0x%02X",
+                codec.value()
+              );
+            } else {
+              ESP_LOGE(
+                "sticks3_power",
+                "ES8311 still not responding after enabling L3B"
+              );
+            }
+
+            // -------------------------------------------------
+            // Configure PYG3 for the AW8737 speaker amplifier,
+            // but leave it OFF until after the codec starts.
+            // -------------------------------------------------
+
+            // GPIO3 function field = bits 7:6
+            if (!update_reg(0x16, 0xC0, false)) return;
+
+            // GPIO3 -> output
+            if (!update_reg(0x10, 0x08, true)) return;
+
+            // GPIO3 -> push-pull
+            if (!update_reg(0x13, 0x08, false)) return;
+
+            // Initially amplifier OFF
+            if (!update_reg(0x11, 0x08, false)) return;
+
+            id(pm1_amp_ready) = true;
+            
+           

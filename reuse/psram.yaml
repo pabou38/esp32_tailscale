@@ -1,0 +1,54 @@
+###############
+# PSRAM
+################
+ 
+# https://esphome.io/components/psram.html
+# This component enables and configures PSRAM if/when available on ESP32 modules/boards. 
+# It is automatically loaded and enabled by components that require it.
+psram:
+#  mode: octal  # mandatory for S3, generate error with esp32dev
+
+#  ESP32S3 requires PSRAM mode selection; one of quad, octal
+#  Selection of the wrong mode for the board will cause a runtime failure to initialise PSRAM.
+# mode (Optional): Defines the operating mode the PSRAM should utilize. One of quad, octal or hex. 
+# Defaults to quad for ESP32, ESP32-C5, ESP32-S2 and hex for ESP32-P4. 
+
+# ====> ESP32-S3 has no default and requires this option to be set. See notes below.
+
+# The ESP32, ESP32-C5 and ESP32-S2 PSRAM is only available in quad mode, and ESP32-P4 only supports hex mode. 
+# These are the defaults when using those variants. 
+
+# For ESP32-S3, the mode option is required and must be set to quad or octal. 
+# Typically on ESP32-S3 modules, a 2MB PSRAM will use quad mode, 
+# while 8 or 16MB will use octal mode, but check the datasheet for the module you are using to be sure.
+
+  mode: $psram_mode   # quad, hex, octal,   
+  #### error if wrong mode  or just not there #####
+  # [14:53:15.384]E (867) quad_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+  # [14:53:15.385]E (868) esp_psram: PSRAM enabled but initialization failed. Bailing out.
+  # [14:53:15.385]E cpu_start: Failed to init external RAM; continuing without it.   
+  
+  # PSRAM garenteed ?
+  # When true (default), the firmware ignores PSRAM initialisation failures and continues to boot.
+  # When false, other components can configure larger WiFi buffers for faster data transfer, 
+  #   but PSRAM must be available or the device will fail to boot.
+  #   see network: enable_high_performance: 
+  ignore_not_found: false
+  
+  
+  #### error if wrong mode  or just not there #####
+  # [14:53:15.384]E (867) quad_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+  # [14:53:15.385]E (868) esp_psram: PSRAM enabled but initialization failed. Bailing out.
+  # [14:53:15.385]E cpu_start: Failed to init external RAM; continuing without it.
+ 
+  
+  # The speed at which the PSRAM should operate. 
+  # The supported values depend on the variant: 
+  # 40MHz, 80MHz or 120MHz for ESP32, ESP32-C5, ESP32-S2 and ESP32-S3; 
+  # 40MHz, 100MHz, 200MHz or 250MHz for ESP32-S31; 
+  # 32MHz or 64MHz for ESP32-H4; 
+  # 20MHz, 100MHz or 200MHz for ESP32-P4. 
+  # ====> Defaults to the lowest supported speed for the variant.
+  
+  #speed: 80MHz
+  

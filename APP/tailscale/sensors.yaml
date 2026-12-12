@@ -1,0 +1,142 @@
+
+
+# https://github.com/slochewie/M5StickS3-MQTT-Counter/blob/main/m5StickS3-mqtt-counter.yaml
+# https://github.com/charrus/m5stick_ha_voice 
+
+
+# ESPHome external component for the M5Stack PM1 power-management IC (PMIC).
+# https://github.com/GitNik1/esphome-m5pm1
+
+
+
+# The PM1 is an I²C-controlled multifunction PMIC (default address 0x6E) that provides 
+# battery charging & monitoring, 
+# several power rails (5 V DCDC, 3.3 V LDO, 5 V boost / 5VINOUT), 
+# 5 multifunction GPIOs, 
+# 2 PWM channels, 
+# 2 ADC inputs 
+# + an internal temperature sensor, 
+# a NeoPixel controller (up to 32 LEDs), a watchdog, a wake/power timer, button handling and power-hold logic.
+
+#m5pm1:
+#  id: pmic
+#  address: 0x6E            # default
+  # optional boot-time defaults (all optional):
+#  charge: true             # enable battery charging
+#  dcdc: true               # 5 V DCDC rail on
+#  ldo: true                # 3.3 V LDO rail on
+#  boost: false             # 5 V boost / 5VINOUT rail
+#  battery_low_voltage_protection: 3.0V   # 2.0V .. 4.0V
+#  i2c_sleep_timeout: 0     # 0 = never sleep, 1..15 s idle timeout
+  
+  
+
+##############
+# power management mystery
+###############
+# https://github.com/charrus/m5stick_ha_voice/blob/master/m5stickc3plus.yaml
+
+i2c_device:
+  # M5PM1 power-management IC
+  - id: m5pm1
+    i2c_id: i2c_bus_a
+    address: 0x6E
+
+  # Used only to verify that the codec has powered up
+  - id: es8311_probe
+    i2c_id: i2c_bus_a
+    address: 0x18
+    
+    
+globals:
+  # Set once the M5PM1 audio rail and amplifier pin are configured
+  - id: pm1_amp_ready
+    type: bool
+    restore_value: no
+    initial_value: "false"
+    
+    
+    
+    
+# https://github.com/trombik/esphome-component-ping
+# CRASHED ESP32, uses http request instead
+
+
+
+#######################
+# button
+#######################
+#KEY1 G11   front
+#KEY2 G12   rigth
+# connected to +3.3V , so pull up. and active low
+
+# front button on press to wake up NAS
+# rigth button on press to shutdown nas 
+
+binary_sensor:
+  
+  - platform: gpio
+    pin:
+      number: GPIO11
+      inverted: true # Inverted means pressed=LOW, released=HIGH (common for buttons with pullup) 
+      allow_other_uses: false  # share with wakeup pin      
+      mode: 
+        pullup: true # Enable internal pullup resistor (keeps pin HIGH when button not pressed)
+        input: true
+      #mode: INPUT_PULLUP
+      
+        
+    name: front Button
+      
+    # Filters clean up the button signal
+    # https://esphome.io/components/binary_sensor/#binary-sensor-filters
+    filters:
+      # Debouncing: Ignore button bouncing for 10 milliseconds 
+      # will only make the signal go high if the button has stayed high for more than 20ms 
+      # https://esphome.io/components/binary_sensor/#delayed_on         
+        - delayed_on: 20ms        
+        - delayed_off: 20ms      
+      
+    device_class: running # https://www.home-assistant.io/integrations/binary_sensor/#device-class
+      
+    on_press:
+      then:
+        - logger.log: "front button pressed. wake up nas"
+        - button.press: wake_nas   
+       
+            
+            
+            
+  - platform: gpio
+    pin:
+      number: GPIO12
+      inverted: true # Inverted means pressed=LOW, released=HIGH (common for buttons with pullup) 
+      allow_other_uses: false  # share with wakeup pin      
+      mode: 
+        pullup: true # Enable internal pullup resistor (keeps pin HIGH when button not pressed)
+        input: true
+      #mode: INPUT_PULLUP
+      
+        
+    name: rigth Button
+      
+    # Filters clean up the button signal
+    # https://esphome.io/components/binary_sensor/#binary-sensor-filters
+    filters:
+      # Debouncing: Ignore button bouncing for 10 milliseconds 
+      # will only make the signal go high if the button has stayed high for more than 20ms 
+      # https://esphome.io/components/binary_sensor/#delayed_on         
+        - delayed_on: 20ms        
+        - delayed_off: 20ms      
+      
+    device_class: running # https://www.home-assistant.io/integrations/binary_sensor/#device-class
+      
+    on_press:
+      then:
+        - logger.log: "rigth button pressed. shutdown nas"
+        - http_request.get:      
+            url: $nas_shutdown_url 
+            capture_response: false
+        
+   
+            

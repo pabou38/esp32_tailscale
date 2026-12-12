@@ -1,0 +1,112 @@
+
+
+#####################
+# Logging
+#####################
+# https://esphome.io/components/logger.html
+# default, all logs with a severity DEBUG or higher will be shown (debug to error)
+# Increasing the log level severity (to e.g INFO or WARN) can help with the performance of the application and memory size.
+
+# NONE, 
+
+# severity High to Low
+# ERROR (red), WARNING (yellow), INFO (green), DEBUG (cyan), VERBOSE (grey), VERY VERBOSE (white)
+
+# [I][logger:156]: Log initialized
+# [C] violet, seems internal, CONFIG ??
+# [D][text_sensor:097]: 'SSID': Sending state 'Freebox-382B6B'
+#       blue/cyan ALL STATE CHANGES ? ie update sensor
+# [W][component:373]: wifi cleared Warning flag
+# [I][mqtt:311]: Connected
+
+# The global log level. Any log message with a lower severity will not be shown
+# The level option controls which log statements are included in the firmware 
+#   ie, log statements with lower severity than that level are not compiled in
+
+
+logger:
+
+  ##############
+  # UART
+  ##############
+  # use conditional package
+
+  ###################
+  # level, ie what is compiled in
+  ###################
+  #INFO, VERBOSE # performance impact, VERY_VERBOSE
+  #level: ${log_level}  # debug is default. needed for debug components (print at start, and various sensors)
+  
+  # https://esphome.io/components/sensor/homeassistant/#logging-received-states
+  level: VERBOSE
+  
+  ###################
+  # initial level, ie what is shown by default
+  ###################
+  # "prepare verbose with level: verbose, but suppress for all, except those in logs: below
+  initial_level: ${log_level}
+  
+  
+  ###################
+  # DECREASE verbosity (from level)
+  # or set = level, if using initial_level
+  ###################
+  
+  # Manually set the log level for a specific component or tag
+  # https://esphome.io/components/logger/#manual-tag-specific-log-levels
+  
+  # cannot be more verbose than global  
+  #    ie global INFO and specific DEBUG will fail
+  #    ie global INFO and specific ERROR OK
+  
+  
+  # DECREASES level for certain components,ie less verbose
+  # eg set level to VERY_VERBOSE and set indivudual to DEBUG 
+  
+  logs: 
+    #wifi: INFO  # no IP, ssid
+    #wifi: WARN  #  no IP in log
+    wifi: DEBUG # IP in log
+    
+    #interval: ERROR
+    #mqtt: INFO
+    #light: ERROR
+    #sensor:
+    #component: 
+    homeassistant.binary_sensor: VERBOSE
+    
+    
+    
+    
+    
+  ########################
+  # USAGE
+  ########################
+  #logger.log: "Synchronized system clock"
+  
+  #lambda: |- 
+  #  ESP_LOGD("espcam", "setting parameters via actions static %d, command %s, value %d", retain, command.c_str(), value);
+  
+  #logger.log:
+    #format: "name: %s, value %d"
+    #args: [!lambda 'return name;', !lambda 'return value;']  # DOES NOT WORK
+    #args: [name, value]  # 
+    
+    # WTF when HARDCODING,need to force as string ??
+    #  Must be string, got <class 'esphome.helpers.EFloat'>. did you forget putting quotes around the value?.
+    # error at esphome config
+    #args: ["test, "3"]
+    
+    #tag: "TEST" # default to main  
+
+    # 'id(temperature_sensor).state'
+    
+    
+    ######################
+    # log to HA
+    ######################
+    # https://olegtarasov.me/esphome-packages-substitutions-tutorial/
+    # example of on_message 
+    #  - homeassistant.action:
+    #      action: system_log.write
+    #      data:

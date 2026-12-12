@@ -1,0 +1,113 @@
+
+
+##############
+# Time
+##############
+# https://esphome.io/components/time/
+# The time component allows you to set up real time clock time sources for ESPHome
+#  many platforms
+#     various rtc, sntp, home assistant, gps, zigbee
+
+# SEE ALSO interval for cron type
+
+
+# TRIGGER 
+#  on_time,  Automation to run at specific intervals using a cron-like syntax.
+#  on_time_sync (sntp or others) Automation to run when the time source could be (re-)synchronized
+
+# CONDITIONS: 
+# time.has_time  checks if time has been set and is valid
+
+# LAMBDA: 
+# auto time = id(sntp_time).now(); ie with .now() or .utcnow();
+    # returned object: o.hour, o.timestamp, o.is_valid()
+    # it.strftime(0, 0, id(font), "%Y-%m-%d %H:%M", id(time).now());
+    
+time:
+
+  ###################
+  # platform rtc
+  ###################
+  # https://esphome.io/components/time/pcf8563/
+  #- platform: pcf8563
+  #  id: rtc_time
+  #  address: 0x51
+    # repeated synchronization is not necessary unless the external RTC is much more accurate than the internal clock
+  #  update_interval: never
+
+  ###################
+  # platform: sntp (eg network source)
+  ###################
+  # https://esphome.io/components/time/sntp.html
+  
+  
+  # WTF  Found multiple SNTP configurations but id is inconsistent.
+  # The package ships its own SNTP time source (time: platform: sntp with id: tailscale_time)
+  # https://github.com/Csontikka/esphome-tailscale#found-multiple-sntp-configurations-but-id-is-inconsistent-at-validation  
+  
+  
+  - platform: sntp
+    id: sntp_time
+    timezone: Europe/Paris
+    # How often to synchronize the device time from the source. Defaults to 15min
+    update_interval: 15min
+    
+    servers:
+     - 0.pool.ntp.org
+     - 1.pool.ntp.org
+     - 2.pool.ntp.org
+     
+    # Automation to run at specific intervals using a cron-like syntax. 
+    #[09:24:59][D][main:354]: on_time trigger every 5mn
+    #[09:24:59][D][on_time:135]: time: 2025-05-16 09:25
+    
+    on_time:
+      # every 10 minutes
+      - minutes: /10
+        seconds: 0
+        then:
+      
+          if:
+            # time valid ?
+            any:            
+              - time.has_time: 
+              - lambda: return id(sntp_time).now().is_valid();
+              - lambda: |-
+                  //
+                  auto time = id(sntp_time).now();
+                  return time.is_valid();
+              
+            then:
+        
+              - logger.log: "on_time trigger every xmn"
+          
+              - lambda: |-
+     
+                  auto current_time = id(sntp_time).now();              
+                  if (current_time.is_valid()) {                
+                  auto str_time = current_time.strftime("%Y-%m-%d %H:%M");                
+                  ESP_LOGD("on_time", "time is valid: %s", str_time.c_str());  
+                  }
+              
+            else:
+              - logger.log: "on_time trigger every xmn. WTF time is NOT VALID. sntp time not set"
+              
+    # Automation to run when the time source could be (re-)synchronized 
+    on_time_sync: 
+      - logger.log: "on_time_sync. network (sntp) time synschronized (copied) to system clock"
+              
+    
+  ###################
+  # platform: home assistant, (eg network source)
+  ###################
+  # https://esphome.io/components/time/homeassistant/
+  # The preferred way to get time in ESPHome is using Home Assistant. With the homeassistant time platform, 
+  # the native API connection to Home Assistant will be used to periodically synchronize the current time.
+
+  #- platform: homeassistant  
+  # id: homeassistant_time
+  
+  
+
+  
+# https://esphome.io/components/sensor/duty_time/

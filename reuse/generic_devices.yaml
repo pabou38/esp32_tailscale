@@ -1,0 +1,775 @@
+
+##########################
+# switch, output, ligth, button
+##########################
+
+# for all can use 
+
+# name: "My Sensor 2"
+# web_server:
+#   sorting_weight: -1 # Smaller numbers will be displayed first
+#   sorting_group_id: sorting_group_10 # Groups with a smaller sorting_weight will be displayed first. definition in web_server.yaml
+
+
+#############################################################################################################################
+
+###################
+# switch 
+###################
+# The switch domain includes all platforms that should show up like a switch and can only be turned ON or OFF.
+
+# https://esphome.io/components/#switch-components  ALL switch COMPONENTS 
+# https://esphome.io/components/switch/    CORE 
+
+
+# PLATFORM
+#############################
+# CORE
+# template,  https://esphome.io/components/switch/template/
+# ble client, generic output, gpio
+# Hbridge, LVGL, modbus
+# Nexton, tuya, UART
+# Home Assistant
+# factory reset, restart, safe mode, shutdown
+##############################
+
+# The uart switch platform allows you to send a pre-defined sequence of bytes on a UART bus when triggered.
+# The tuya switch platform creates a sensor from a tuya serial component and requires Tuya MCU to be configured.
+# LVGL: Supported widgets are button (with checkable option enabled), switch and checkbox
+# The hbridge switch platform allows you to drive an h-bridge controlled latching relay.
+# The ble_client component is a switch platform that is used to enable and disable a ble_client. This has several uses, such as minimizing battery usage or for allowing other clients (Eg phone apps) to connect to the device.
+
+# The template switch platform allows you to create simple switches out of just actions and an optional value lambda. if (id(some_binary_sensor).state) { return true;
+# The homeassistant Switch platform allows you to create Switch that import states and allow control via your Home Assistant instance using the native API.
+# The output switch platform allows you to use any output component as a switch.
+
+
+# The switch domain includes all platforms that should show up like a switch and can only be turned ON or OFF.
+
+# can be used instead of HA helper input.boolean
+
+# "output", ie "drive" something
+
+
+# TRIGGERS: 
+# on_turn_on, on_turn_off, on_state
+
+# ACTIONS: 
+# switch.toggle, switch.turn_on , switch.turn_off, switch.control
+
+# switch.template.publish publish a state to a template switch from elsewhere in your YAML file 
+# https://esphome.io/components/switch/template/#switch-template-publish-action
+# id(template_swi).publish_state(false);
+
+# CONDITIONS: 
+# switch.is_on / switch.is_off 
+
+# Lambda: 
+# (id(my_switch).state),  id(my_switch).turn_on();
+# return true; if the switch should be reported as ON.
+# return false; if the switch should be reported as OFF.
+# return {}; if the last state should be repeated.
+
+# shows in web page with action
+#                state    actions
+# m5stick_led	OFF        slider on/off
+
+# esphome config check gpio compatibility with esp32 board
+
+switch:
+
+
+  ###############
+  # special
+  ###############
+
+  # The restart switch platform allows you to restart your node remotely through Home Assistant
+  # NOTE: also exists as a button
+    
+  - platform: restart
+    name: "restart switch"
+    
+  # The shutdown switch platform allows you to shutdown your node remotely through Home Assistant. It does this by putting the node into deep sleep mode with no wakeup source selected. 
+  # After enabling, the only way to startup the ESP again is by pressing the reset button or restarting the power supply.
+  - platform: shutdown
+    name: "shutdown switch"
+    
+    
+  # The safe_mode switch allows you to remotely reboot your node into Safe Mode. This is useful in certain situations where a misbehaving component, or low memory state is preventing Over-The-Air updates from completing successfully.
+  # This component requires Safe Mode to be configured.
+  - platform: safe_mode
+    name: "Restart (Safe Mode) switch"
+    
+  #- platform: factory_reset
+  #  name: Restart with Factory Default Settings
+  
+  ###############
+  # SWITCH: template
+  ###############
+  
+  # The template switch platform allows you to create simple switches out of just actions and an optional value lambda.
+  # Once defined, it will automatically appear in Home Assistant as a switch and can be controlled through the frontend.
+  # https://esphome.io/components/switch/template
+  
+  # ACTIONS: switch.template.publish 
+  # You can also publish a state to a template switch from elsewhere in your YAML file with the switch.template.publish action.
+  # LAMBDA id(template_swi).publish_state(false);
+  
+  # can be used instead of HA's helper input.boolean
+  
+  - platform: template 
+    name: "my template switch"
+    id: "my_template_switch" # on_
+     
+    # Control how the switch attempts to restore state on bootup. NOTE : Not all components consider restore_mode. 
+    # RESTORE_DEFAULT_OFF, RESTORE_INVERTED_DEFAULT_OFF, ALWAYS_OFF, ALWAYS_ON    
+    restore_mode: RESTORE_DEFAULT_OFF     # Attempt to restore state and default to OFF if not possible to restore. 
+    
+    # If true, then this entity should not be added to any client’s frontend, (usually Home Assistant) without the user manually enabling it (via the Home Assistant UI). Defaults to false.
+    disabled_by_default: false
+    
+    #entity_category :    # config/diagnostics
+    
+    # https://www.home-assistant.io/integrations/switch/#device-class
+    device_class: outlet # none, outlet, switch
+    
+    
+    # optimistic, assumed_state, lambda are for TEMPLATE 
+    # any command sent to the template switch will immediately update the reported state. Defaults to false.
+    optimistic: true
+    
+    # Whether the true state of the switch is not known. This will make the Home Assistant frontend 
+    # show buttons for both ON and OFF actions, instead of hiding one of them when the switch is ON/OFF. Defaults to false.
+    assumed_state: false
+    
+    # Lambda to be evaluated repeatedly to get the current state of the switch.
+    
+    # There is no format specifier for bool types. However, since any integral type shorter than int is promoted to int 
+    #    when passed down to printf()'s variadic arguments, you can use %d
+    # printf("%s", x ? "true" : "false");
+    # printf(x ? "true" : "false");
+    
+    lambda: |-
+        static bool retain;
+        
+        // do not log as it is evaluated constantly
+      
+        //ESP_LOGD("my template switch", "lambda: retain %d", retain);
+        // if (id(some_binary_sensor).state) return true;
+        
+        //if (retain == true) {retain = false;}
+        //else {retain = true;}
+      
+        return retain;
+    
+    # The action that should be performed when the remote (like Home Assistant’s frontend) requests the switch 
+    turn_on_action:
+      logger.log: "template switch turn on action from remote"
+      # - switch.turn_on: switch2  
+    turn_off_action:
+      logger.log: "template switch turn off action from remote"
+      
+      
+  ###############
+  # SWITCH: home assistant
+  ###############
+  # https://esphome.io/components/switch/homeassistant/
+  # The homeassistant Switch platform allows you to create Switch that import states and allow control via your Home Assistant instance 
+  # using the native API.
+  
+  # Although you might not plan to export states from the node and you do not need an entity of the node in Home Assistant, 
+  # this component still requires you to register the node under Home Assistant. See: Connecting your device to Home Assistant.
+  
+  
+           
+  ###############
+  # SWITCH: output
+  ###############
+  
+  # use any output component as a switch.
+  # https://esphome.io/components/switch/output
+  # output are not in HA
+  
+  #- platform: output
+  #  name: "Generic Output"
+  #  output: 'generic_out'
+    
+    # with an output: platform: gpio pin: GPIOXX id: 'generic_out'
+    # same a defining switch directly as gpio ????
+    
+    
+  ###############
+  # SWITCH: GPIO
+  ###############
+  # https://esphome.io/components/switch/gpio/
+  # The gpio switch platform allows you to use any pin on your node as a switch. 
+  # You can for example hook up a relay to a GPIO pin and use it through this platform.
+  
+  - platform: gpio
+    pin: 
+      number: GPIOXX 
+      inverted:  false  # for active low
+        
+    name: "Living Room Dehumidifier"
+    icon: "mdi:gate"
+    
+    # momentary switches, for example switches that toggle a pin for a moment
+    id: bla
+    on_turn_on:
+    - delay: 500ms
+    - switch.turn_off: bla
+    
+    
+#############################################################################################################################    
+
+###################
+# OUTPUT (component)
+###################
+
+# https://esphome.io/components/output/
+
+
+# BINARY OR FLOAT 0-1
+
+# FAN, DAC, PWM, ...
+
+# Each platform of the output domain exposes some output to ESPHome.
+# 2 types: binary outputs (that can only be ON/OFF) and float outputs (like PWM, can output any rational value between 0 and 1).
+
+# Output components are intermediary components that can be attached to for example lights
+# not shown in HA. typically used as input to switch, ligth (binary, pwm, monochromatic)
+
+# no name option (not in HA). id mandatory
+
+#############
+# TRIGGERS 
+#############
+# NONE (output)
+
+#############
+# ACTIONS: 
+#############
+# https://esphome.io/components/output/#output-turn_on-action
+
+
+# - output.set_min_power:
+#        id: light_1
+#        min_power: 20%
+# id(light_1).set_min_power(0.2);
+
+    ####### buzzer ###########
+    # NOTE: can also attach a ledc/esp32PWM/float 
+
+    #    - output.turn_on: buzzer
+    #    - output.turn_off: buzzer
+    # id(light_1).turn_on();
+    
+    # ledc: This Action allows you to manually change the frequency of an LEDC channel at runtime. Use cases include controlling a passive buzzer (for pitch control).
+    # ledc: default 1kz
+    # https://esphome.io/components/output/ledc/#recommended-frequencies
+    #    - output.ledc.set_frequency:
+    #        id: buzzer
+    #        frequency: "1000Hz"
+    #        frequency: "1kHz"
+ 
+    # This only works with floating point outputs like Ac Dimmer, Esp8266 Pwm, Ledc, Sigma Delta Output, Slow Pwm. 
+    # level sets the %age time the PWM is on
+    #    - output.set_level:
+    #        id: buzzer
+    #        level: "50%"
+    # id(light_1).set_level(0.5); 
+    
+
+
+# PLATFORM
+######################
+# CORE
+# template, gpio, ledc (pwm)
+# ble binary output, ESP32 DAC
+# AC dimmer, 
+# many DAC
+######################
+
+# The ble_client component is a output that can write a binary value to service characteristics of BLE devices.
+# The template output component can be used to create templated binary and float outputs in ESPHome.
+
+
+output:
+
+  ##############
+  # gpio
+  ##############
+  # https://esphome.io/components/output/gpio 
+  # GPIO  It exposes a single GPIO pin as an output component. 
+  #     Note that output components are not switches and will not show up in Home Assistant
+  #     Output components are intermediary components that can be attached to for example lights, switches. 
+  #     To have a GPIO pin in the Home Assistant frontend, please see the GPIO Switch. (or BINARY SENSOR ?).
+  #         switch: platform: output   output: id_of_ouput
+  #         ligth: platform: binary output: id_of_ouput
+  #         ligth: platform: monochromatic output: id_of_ouput_float
+  #         ligth: platform: rgb red: id_of_ouput_float, green, blue
+  
+  # COMBINE with ligth binary
+  
+  - platform: gpio
+    pin: 33
+    id: O40
+    
+    #power_supply: #The power supply to connect to this output. When the output is enabled, the power supply will automatically be switched on too.
+    
+    inverted: false # If the output should be treated as inverted. Defaults to false.
+    
+    
+  ##############
+  # ledc
+  ##############
+  # https://esphome.io/components/output/ledc
+  # ledc/esp32PWM/float 
+  # The LEDC output component exposes a LEDC PWMchannel of the ESP32 as an output component.
+  
+  # COMBINE with ligth monochromatic , ie define ligth based on this output (monochromatic, ie both a switch and a slider (brigthness) on the UI)
+  
+  
+  - platform: ledc
+    channel: 2 # Manually set the LEDC channel to use. Two adjacent channels share the same timer. Defaults to an automatic selection.
+    
+    # # https://esphome.io/components/output/ledc/#recommended-frequencies
+    frequency: 1000hz # (Optional, float): At which frequency to run the LEDC channel’s timer. Defaults to 1000Hz.
+    pin: GPIO14 # led
+    id: espCamLED
+    inverted: false # If the output should be treated as inverted. Defaults to false.
+    
+    # Sets the minimum output value of this output platform. Must be in range from 0 to max_power. Defaults to 0. 
+    # If zero_means_zero is false this will be output value when the entity is turned off.
+    # float only
+    min_power: 0.01
+    
+    max_power: 0.75
+    zero_means_zero: true # Sets the output to use actual 0 instead of min_power. Defaults to false
+    
+    #################
+    # USE FOR BUZZER 
+    ##################
+    # use output directly to controlboth volume and frequency)
+    # https://esphome.io/components/output/ledc/#example-usage-for-a-piezo-buzzer
+    
+    
+    #    - output.turn_on: buzzer
+    #    - output.ledc.set_frequency:
+    #        id: buzzer
+    #        frequency: "1000Hz"
+    #    - output.set_level:
+    #        id: buzzer
+    #        level: "50%"
+    #    - output.turn_off: buzzer
+    
+    
+   
+    # NOTE: can also use with monochromatic ligth and use brightness to control volume
+    # - light.turn_off: buzzer
+    # - light.turn_on:
+    #     id: buzzer
+    #     brightness: 50%  # 50% volume (brightness)
+    
+   
+  ##############
+  # template
+  ##############   
+  # https://esphome.io/components/output/template
+  # The template output component can be used to create templated binary and float outputs in ESPHome.
+  # write_action (Required
+  
+  
+   - platform: template
+    id: outputsplit
+    type: float
+    
+    # write_action (Required, Automation): An automation to perform when the state of the output is updated.
+    # When the state for this output is updated, the write_action is triggered. 
+    # It is possible to access the state value inside Lambdas:
+    
+    
+  #  write_action:
+  #   - output.set_level:
+  #        id: output1
+  #        level: !lambda return state;
+  #   - output.set_level:
+  #       id: output2
+  #       level: !lambda return state;
+          
+  #    - if:
+  #       condition:
+  #          lambda: return ((state > 0) && (state < .4));
+  #        then:
+  #          - output.turn_on: button_off
+  #          - delay: 500ms
+  #          - output.turn_off: button_off
+            
+
+
+#############################################################################################################################
+
+###################
+# LIGTH (component)
+###################
+# The light domain in ESPHome lets you create lights that will automatically be shown in Home Assistant’s frontend 
+#   and have many features such as RGB colors, transitions, flashing and effects.
+# https://esphome.io/components/light/
+
+
+# led, RGB, dimmer
+# binary, monochromatic   (output ledc , gpio)
+# status led
+
+# control in HA (esphome integration)  , icon shape of ligth
+
+# web
+#            state  action
+# lite 40	OFF     slider on/off
+
+
+
+############
+# ACTIONS 
+############
+# https://esphome.io/components/light/#light-toggle-action
+# https://esphome.io/components/light/#light-turn_on-action
+# https://esphome.io/components/light/#light-turn_off-action
+
+# - light.turn_off: light_1
+# - light.turn_off
+# - light.control  it is essentially just a combination of the turn_on and turn_off calls.
+# light.addressable_set
+
+# auto call = id(light_1).toggle(); // perform action: call.perform();
+
+# light.turn_on
+# auto call = id(light_1).turn_on();
+# can set param
+# call.set_effect("The Effect"); // perform action: call.perform();
+# id(light_1).turn_on().set_brightness(1.0).perform();
+
+# effects
+# https://esphome.io/components/light/#light-effects
+
+
+############
+# TRIGGERS 
+############
+# https://esphome.io/components/light/#light-triggers
+
+# light.on_turn_on / light.on_turn_off
+# light.on_state
+
+
+light:
+
+  ################
+  # binary ligth
+  ################
+  # https://esphome.io/components/light/binary/
+  # The binary light platform creates a simple ON/OFF-only light from a binary output component.
+  # eg drive an onboard led defined as output
+
+  - platform: binary
+    name: "lite 40"
+    id: l40
+    output: O40
+
+
+  ################
+  # status led
+  ################
+
+  # If your device has a single LED that needs to be shared use status_led light platform instead.
+    # The status_led light platform allows to share a single LED for indicating the status of the device (when on error/warning state)
+    # or as binary light (when on OK state). 
+    # This is useful for devices with only one LED available
+
+    # It provides the combined functionality of status_led component and a binary light component over a single shared GPIO led.
+
+  # https://esphome.io/components/light/status_led
+    #- platform: status_led
+    #  name: "Switch state"
+    #  pin:
+    #    number: xx
+    #    inverted: true
+
+    
+  ################
+  # Monochromatic ligth
+  ################
+  # https://esphome.io/components/light/monochromatic
+  # use ledc output , ie ESP32 PWM gpio
+  # eg LCD backligth
+  # define BOTH a switch and a slider (brigthness) (0-255)
+  
+  # NOTE: can attach a ligth to a ledc:esp32 pwm buzzer output and drive buzzer sound volume via light brigthness 
+  # see output for example
+  
+    # - light.turn_off: buzzer
+    # - light.turn_on:
+    #     id: buzzer
+    #     brightness: 50%  # 50% volume (brightness)
+    
+    
+  
+  # The monochromatic light platform creates a simple brightness-only light from an float output component.
+   - platform: monochromatic
+     name: "PWM ligth"
+     output: id_of_float_output_component  # eg output ledc
+     
+     # transition length to use when no transition length is set in the light call. Defaults to 1s
+     default_transition_length: 0s # BUZZER: Setting transition length to 0s makes the buzzer turn on and off instantly.
+     default_transition_length: 250ms 
+     
+     # https://developers.home-assistant.io/docs/core/entity/#generic-properties
+     # config, diagnostic
+     #entity_category: 
+    
+     
+  ################
+  # RGB ligth
+  ################   
+   # https://esphome.io/components/light/rgb/
+   # The rgb light platform creates an RGB light from 3 float output components (one for each color channel).
+   #  each channel is an (FLOAT) output component
+   
+   # it is often favourable to calibrate/correct the color produced by an LED strip light as the perceived intensity of different colors will generally vary. 
+   # This can be done by using max_power on individual output channels:
+   
+     
+   - platform: rgb
+     name: "Living Room Lights"
+     red: output_component1  # red (Required, ID): The id of the float Output Component to use for the red channel.
+     green: output_component2
+     blue: output_component3
+     
+     
+     
+     
+     
+     
+# fan device can use output
+# The binary fan platform lets you represent any binary Output Component as a fan.
+# The speed fan platform lets you represent any float Output Component as a fan that supports speed settings.
+
+#fan:
+#  - platform: binary
+#  - platform: speed
+#    output: fan_output
+
+#############################################################################################################################
+
+##################
+# BUTTON
+##################
+
+
+# WARNING: unidirectional flow from Home Assistant
+#represented in ESPHome as a MOMENTARY switch
+
+# ====> NOTE: To attach a physical button to ESPHome, see GPIO Binary Sensor.
+
+# To attach a physical button to ESPHome, see GPIO Binary Sensor.
+# eg binary_sensor:
+#  - platform: gpio
+
+# only one action: press
+# in HA device view: control tile , with press action
+# in HA state is a timestamp, attributes icon and friendly name
+
+# https://esphome.io/components/button/index.html
+# create button entities in Home Assistant. 
+
+# A button entity is represented in ESPHome as a momentary switch with no state and can be triggered in Home Assistant via the UI or automations.
+# To attach a physical button to ESPHome, see GPIO Binary Sensor.
+
+# Buttons are designed to trigger an action on a device from Home Assistant, and have an unidirectional flow from Home Assistant to ESPHome. 
+#   If you press a button using this action, no button press event will be triggered in Home Assistant. 
+#   If you want to trigger an automation in Home Assistant, you should use a Home Assistant event instead.
+
+#                            state   action
+# HA button Restart Device            square
+
+# TRIGGERS: on_press (only one)
+# ACTIONS: button.press: id
+# LAMBDA: From lambdas, you can press a button. id(my_button).press();
+
+# NOTE: cannot store value (ie on/off) ??, ie no state ?
+
+# HOME ASSISTANT
+# shows in Configuration tile. 
+
+
+# entity_category 
+# Marks a configuration or diagnostic entity.
+# https://contributors.home-assistant.io/core/entities/registry/#entity-categories
+
+# device_class
+# https://www.home-assistant.io/integrations/button/#device-class
+# A button without a device class is a generic button and shows .
+# Identify (identify): The button is used to identify a device.
+# Restart (restart): The button restarts the device.
+# Update (update): The button updates the software of the device.
+
+
+# PLATFORM
+#########################
+# CORE
+# template (appears in HA) , UART (sequence of bytes), generic OUTPUT
+# factory reset, restart, safe mode, shutdown, wol
+#########################
+
+# The uart button platform allows you to send a pre-defined sequence of bytes on a UART bus when triggered.
+# The output button platform allows you to use any output component as a button. 
+#   This can for example be used to momentarily set a GPIO pin using a button.
+
+button:
+
+  #####################
+  # system button
+  ######################
+  
+  # https://esphome.io/components/button/restart
+  # NOTE: also exists as a switch
+  
+  - platform: restart
+    name: "HA button Restart"
+    on_press:
+      - logger.log: "HA Button restart pressed"
+    
+  # https://esphome.io/components/button/safe_mode
+  - platform: safe_mode
+    name: "HA button Restart in Safe Mode"
+    
+  # https://esphome.io/components/button/shutdown
+  - platform: shutdown
+    name: "HA button shutdown"
+    
+  # exist also factory reset 
+  
+  # https://esphome.io/components/button/wake_on_lan/
+  - platform: wake_on_lan
+    name: "Start the Server"
+    target_mac_address: XX:XX:XX:XX:XX:XX
+  
+  
+  ###################
+  # template button
+  ###################
+    
+  # https://esphome.io/components/button/template
+  # Once defined, it will automatically appear in Home Assistant as a button and can be controlled through the frontend.
+  
+
+  # this perform an action on another ..... button
+  - platform: template 
+    name: "button 1"
+    id: ha_button_1
+    icon: "mdi:emoticon-outline"
+    inverted: false # If the output should be treated as inverted. Defaults to false.
+    
+    # Sets the minimum output value of this output platform. Must be in range from 0 to max_power. Defaults to 0. 
+    # If zero_means_zero is false this will be output value when the entity is turned off.
+    min_power: 0.01
+    max_power: 0.75
+    zero_means_zero: true # Sets the output to use actual 0 instead of min_power. Defaults to false
+    
+    on_press:
+      - logger.log: "HA Button 1 pressed"
+      
+      # ACTION, eg  press button 2
+      - button.press: ha_button_2
+      
+      - delay: 5s
+      
+      # LAMBDA another way to press button
+      - lambda: |-
+          // ACTION
+          //id(ha_button_2).press();
+
+       
+      # by the way , test this 
+      - logger.log: 
+          format: "the same ?: select object state: %s. global var:%s"
+          args: [id(template_select).state, id(my_global_select)]
+          
+      - logger.log: 
+          format: "the same ?: number object state: %d. global var:%d"
+          args: [id(template_number).state, id(my_global_number)]
+          
+          
+      - lambda: |-
+          // test
+          ESP_LOGD("button on press", "select object state: %s. global var:%s", id(template_select).state, id(my_global_select) );
+          ESP_LOGD("button on press", "number object state: %d. global var:%d", id(template_number).state, id(my_global_number) );
+  
+#[11:57:33][D][main:350]: the same ?: select object state: \xa4/\xce?. global var:\xbc/\xce?
+#[11:57:33][D][main:353]: the same ?: number object state: 0. global var:1075052544
+#[11:57:33][D][button on press:1123]: select object state: $/\xce?. global var:</\xce?
+#[11:57:33][D][button on press:1124]: number object state: 0. global var:1075052544  
+  
+  
+  # perform an action (publish state) on template text sensor
+  - platform: template 
+    name: "button 2"
+    id: ha_button_2
+    icon: "mdi:emoticon-outline"
+    
+    on_press:
+      - logger.log: "HA Button 2 pressed"
+      
+      # update template text with lambda
+      - lambda: |-
+          // 
+          id(template_text).publish_state("button 2 was pushed");
+        
+      - delay: 5s
+        
+        
+      # update again template text with action
+      - text_sensor.template.publish:
+          id: template_text
+          state: " button 2 again"   
+
+      - delay: 5s
+        
+      # update again template text with templated lambda
+      - text_sensor.template.publish:
+          id: template_text
+          #state: !lambda 'return "Hello World";'
+          
+          state: !lambda |- 
+             // 'return "Hello World";'   
+             char buf[50];  // beware will truncate
+             auto i = 42;
+             auto b = true;
+             auto s = "always button 2" ;
+             // Write formatted output to sized buffer             
+             snprintf(buf, sizeof(buf), "lambda: %d, %d, %s", i, b, s);
+             return std::string(buf);  
+
+             // [D][text_sensor:064]: 'template text': Sending state 'lambda: 42, 1, always button '             
+
+             
+      
+  ###################
+  # generic output button
+  ################### 
+  
+  # https://esphome.io/components/button/output
+  
+  # The output button platform allows you to use any output component as a button. 
+  # This can for example be used to momentarily set a GPIO pin using a button.
+  
+    - platform: output
+      name: "Generic Output"
+      output: output1
+      
+      # duration (Required, Time): How long the output should be set when the button is pressed.
+      duration: 500ms
+    
+      
+
+    

@@ -1,0 +1,194 @@
+
+###################
+# project agnostic AND always there
+###################
+
+
+########################
+# ota, update, DEBUG, safe mode
+# status led, ligth status led, various [binary, text] sensors (info, debug, uptime)
+# LOGGING moved to app specific
+# PSRAM moved to specific yaml
+# captive portal, web server moved to wifi
+# ota moved to ota
+# time moved to time (in reuse or app specific)
+########################
+
+
+################
+# DEBUG
+################
+# https://esphome.io/components/debug
+# At startup, it prints a bunch of useful information like reset reason, free heap size, ESPHome version and so on.
+
+# It also allows you to get the same information as a text sensor, and to monitor the state of the ESP heap memory (free space, maximum free block size 
+#    and fragmentation level) and the main-loop timing.
+
+# # Logger must be at least debug (default)
+
+# LOOK FOR [D] BLUE
+
+# log at start
+#[09:14:05][D][debug:035]: ESPHome version 2024.12.4
+#[09:14:05][D][debug:039]: Free Heap Size: 234848 bytes
+#[09:14:05][D][debug:170]: Flash Chip: Size=16384kB Speed=80MHz Mode=QIO
+#[09:14:05][D][debug:218]: Chip: Model=ESP32-S3, Features=WIFI_BGN,BLE, Cores=2, Revision=0
+#[09:14:05][D][debug:226]: ESP-IDF Version: v4.4.2
+#[09:14:05][D][debug:231]: EFuse MAC: EC:DA:3B:4F:67:68
+#[09:14:05][D][debug:137]: Reset Reason: USB UART Reset Digital Core
+#[09:14:05][D][debug:279]: Wakeup Reason: Unknown
+
+debug:
+  # psram; 
+  update_interval: 240s
+  
+#################
+# SAFE mode
+##################
+
+# https://esphome.io/components/safe_mode.html
+# After a specified number (the default is ten) of boot failures, the safe mode may be invoked; 
+# all components are disabled except serial logging, network (Wi-Fi or Ethernet) and the OTA component(s)
+
+# Ota automatically sets up safe mode
+
+# [C][safe_mode:079]: There have been 0 suspected unsuccessful boot attempts
+# see savemode switch
+
+
+safe_mode:
+
+  # https://esphome.io/components/safe_mode/#configuration-variables
+  
+  disabled: false # Ota automatically sets up safe mode; this allows disabling it if/when it is not wanted.
+
+  # Where to persist the boot-attempt counter. One of: flash, rtc  (rtc > 2026.4)
+  storage: rtc
+  
+  boot_is_good_after: 1min # The amount of time after which the boot is considered successful.
+  num_attempts: 10 # The number of failed boot attempts which must occur before invoking safe mode.
+  reboot_timeout: 5min # The amount of time to wait before rebooting when in safe mode.
+  
+  on_safe_mode:  
+    # all components are disabled except serial logging, network (Wi-Fi or Ethernet) and OTA component(s).
+    logger.log: "!!!! REBOOTING in safe mode"
+  
+##############
+# status led
+##############
+
+#https://esphome.io/components/status_led.html
+#The status_led hooks into all ESPHome components and can indicate the status of the device. 
+# see also ligth's status led platform, which does BOTH status led and binary ligth
+
+# Blink slowly (about every second) when a warning is active. 
+# Blink quickly (multiple times per second) when an error is active. 
+# Stay off otherwise.
+
+#status_led:
+#  pin:
+#    number: GPIO32
+#    inverted: true
+   
+##### NOTE:  see also If your device has a single LED that needs to be shared use status_led light platform instead.
+
+
+######################
+# ligth status led
+######################
+
+# https://esphome.io/components/light/status_led
+
+#The status_led light platform allows to share a single LED for indicating the status of the device (when on error/warning state) or as binary light (when on OK state). 
+#This is useful for devices with only one LED available. 
+#light:
+#  - platform: status_led
+#    name: "Switch state"
+#    pin: GPIOXX
+
+# or
+  # pin:
+    #number: GPIOXX
+    #inverted: true
+
+
+##################
+# text sensors
+##################
+# https://esphome.io/components/text_sensor/
+
+text_sensor:
+
+  # https://esphome.io/components/debug/
+  - platform: debug
+    device:
+      name: "Device Info"
+    reset_reason:
+      name: "Reset Reason"
+  
+  # https://esphome.io/components/text_sensor/version/
+  - platform: version
+    name: "${friendly_name} ESPHome version"
+    
+    hide_timestamp: true
+    hide_hash: true
+    icon: mdi:source-branch
+    entity_category: diagnostic
+    id: esphome_version
+
+
+##################
+# sensors
+##################
+
+# https://esphome.io/components/debug.html
+# Logger must be at least debug (default)
+
+sensor:
+  - platform: debug
+  
+    free:
+      name: "Heap Free Kb"
+      filters:     
+        multiply: 0.001   
+      
+    #fragmentation:   #  This feature is only available on ['esp8266']
+    #fragmentation:
+    #  name: "Heap Fragmentation"
+    
+    block:
+      name: "Heap Max Block Kb"
+      filters:     
+        multiply: 0.001   
+      
+    #loop_time: # Reports the longest time between successive iterations of the main loop
+    #  name: "Loop Time"
+      
+    #psram:
+    #  name: "Free PSRAM Kb"
+    #  filters:     
+    #    multiply: 0.001     
+      
+    #cpu_frequency:
+    #  name: "CPU Frequency"
+       
+  # uptime, wifi signal shows in Diagnostics tile, need to add to dashboard
+  # https://esphome.io/components/sensor/uptime
+  - platform: uptime
+    type: seconds
+    name: "${friendly_name} Uptime"
+    update_interval: 240s
+    
+    
+  # https://esphome.io/components/sensor/internal_temperature/
+  # integrated temperature sensor of the ESP32, RP2040, BK72XX, nRF52, and LN882H chips
+  # 53.3°C which equates to a raw value of 128
+  - platform: internal_temperature
+    name: "ESP32 Internal Temperature"
+    filters:
+      #- lambda: return (x * 1.8) + 32;
+      - lambda: return (x);
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer
+    entity_category: diagnostic
+    

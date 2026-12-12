@@ -1,0 +1,141 @@
+    
+###############
+# deep sleep
+###############
+# https://esphome.io/components/deep_sleep/
+# https://wiki.seeedstudio.com/xiao_075inch_epaper_panel_esphome/#demo2-deep-sleep-mode
+
+# ACTIONS
+# https://esphome.io/components/deep_sleep/#deep_sleep-enter-action
+# deep_sleep.enter  enter deep sleep immediately.  
+#   sleep duration templatable
+#   until   (time)
+# 
+
+# deep_sleep.prevent   prevents the given deep sleep component from entering deep sleep
+
+# deep_sleep.allow   allows the given deep sleep component to enter deep sleep, after previously being prevented
+#     can do prevent , then enter , or prevent, allow , enter ?
+
+
+#### NOTE: test with usb power monitoring
+
+
+
+deep_sleep:
+  id: deep_sleep_1
+  
+  # https://esphome.io/components/deep_sleep/#configuration-variables
+  # how long the node should be active, i.e. how long it should check sensor values and report them  
+  
+  # Only on ESP32, instead of time, it is possible to specify run duration according to the wakeup reason from deep-sleep:
+  #  default (Required, Time): default run duration for timer wakeup and any unspecified wakeup reason.
+  #  gpio_wakeup_reason (Optional, Time): run duration if woken up by GPIO.
+  #  touch_wakeup_reason (Optional, Time): run duration if woken up by touch.
+  run_duration: 
+    default: 60s
+    gpio_wakeup_reason: 2min  
+  
+  # can ALSO be set/templated by deep_sleep.enter ACTIONS
+  # sleep_duration: !lambda "return 20 * 60 * 1000;"
+  # If a template is used, it should return a value in milliseconds.
+  sleep_duration: 15min 
+  
+  
+  #################
+  # wakeup from pin
+  #################
+  # Optional: Use a button to wake from sleep
+  # https://esphome.io/components/deep_sleep/#configuration-variables
+  # GPIO3 is green button. pull up, inverted true
+  # A single pin to wake up to once in deep sleep mode
+  
+  
+  #wakeup_pin: 
+  #  number: GPIO3
+  #  mode: INPUT_PULLUP
+  #  inverted: true
+    
+  # can have wakeup_pin using a list of wakeup pins
+  
+  # # WARNING: cannot use same pin for GPIO and wakeup  Pin 3 is used in multiple places.
+  # use allow_other_uses: true in GPIO 
+  
+  wakeup_pin: GPIO3
+  wakeup_pin_mode: INVERT_WAKEUP
+   
+  
+  
+  # Use the EXT1 wakeup source of the ESP32 to wake from deep sleep to wake up on multiple pins. 
+  # ===> This cannot be used together with wakeup pin.
+  # esp32_ext1_wakeup: 
+  
+  ###############################
+  # wakeup_pin_mode: What if the wakeup pin is already in the state
+  ###############################
+  
+  
+  # https://esphome.io/components/deep_sleep/#esp32bk72xx-wakeup-pin-mode
+  # What if the wakeup pin is already in the state with which it would wake up when the deep sleep should start?
+  
+  # INVERT_WAKEUP : When deep sleep was set up to wake up on a HIGH signal, but the wakeup pin is already HIGH, then re-configure deep sleep to wake up on a LOW signal and vice versa. 
+  #    Useful in situations when you want to use observe the state changes of a pin using deep sleep and the ON/OFF values last longer.
+  # KEEP_AWAKE : Keep the ESP32 awake while the wakeup pin is still active. 
+  #   Or in other words: defer the activation of the deep sleep until the wakeup pin is no longer active.
+  # IGNORE (Default): Ignore the fact that we will immediately exit the deep sleep mode because the wakeup pin is already active.
+  #wakeup_pin_mode: INVERT_WAKEUP 
+  
+  
+
+###############
+# on_wake
+###############
+
+# https://esphome.io/components/deep_sleep/#on_wake-trigger
+# on_wake automations run after restored global variables have been loaded and before on_boot automations with 
+#  a priority below 700 (which includes the default priority of 600). 
+# This means an on_wake automation can update a global variable that an on_boot automation then uses.
+
+# When waking up on multiple pins with esp32_ext1_wakeup, an on_wake automation can also be attached to each pin
+
+# NOTE: likely nobody will be connected at wakeup to see logs !!
+
+# The variable cause of type deep_sleep::WakeupCause tells you what woke the device
+#https://esphome.io/components/deep_sleep/#esp32-wakeup-cause    
+#deep_sleep::WAKEUP_CAUSE_TIMER: The sleep timer.
+#deep_sleep::WAKEUP_CAUSE_GPIO: A pin (wakeup_pin or esp32_ext1_wakeup).
+#deep_sleep::WAKEUP_CAUSE_TOUCH: A touch pad.
+#deep_sleep::WAKEUP_CAUSE_UNKNOWN: The device woke from deep sleep, but the source could not be identified.
+
+  on_wake:
+    - if:
+        condition:
+          lambda: 'return cause == deep_sleep::WAKEUP_CAUSE_TIMER;'
+        then:
+          - logger.log: deep sleep. Woken by the timer
+          - lambda: |- 
+              // 
+              ESP_LOGD("on_wake", "esp32 wakeup cause: %d", esp_sleep_get_wakeup_cause());
+        else:
+          - logger.log: deep sleep. NOT Woken by the timer
+          - lambda: |- 
+              // 
+              ESP_LOGD("on_wake", "esp32 wakeup cause: %d", esp_sleep_get_wakeup_cause());
+        
+        
+# boot starts at 31:54 and restore states before enabling deep sleep
+# "init" xiao display in boot takes 10sec, so will run a bit longer than run duration
+
+
+#[09:31:54.651]I (197) esp_image: segment
+
+#[09:32:05.219][D][main:802]: running on_boot automation. priority 250 ie At this priority, WiFi is initialized
+#[09:32:05.227][D][main:245]: running on_boot automation done. priority -100. all is done
+#[09:32:05.228][I][deep_sleep:022]: Scheduling in 60000 ms
+#[09:32:05.229][I][app:117]: setup() finished successfully!
+ 
+#[09:33:05.236][I][deep_sleep:060]: Beginning sleep
+#[09:33:05.236][I][deep_sleep:062]: Sleeping for 300000000us
+#[09:33:05.240][D][debug:058]: Storing reboot source: deep_sleep
+#[09:33:05.244][D][preferences:254]: Writing 2 items: 0 cached, 2 written, 0 failed
+#[09:33:05.297][D][main:253]: running on_shutdown automation. too many wifi/MQTT, OTA or Deep Sleep             

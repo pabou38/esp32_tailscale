@@ -1,0 +1,57 @@
+#################
+# ESPhome defined Home assistant events
+#################
+# https://esphome.io/components/event/
+# https://esphome.io/components/event/template/
+
+
+event:
+  - platform: template
+    name: events
+    id: esphome_custom_event_tailscale
+    
+    web_server:
+      sorting_group_id: sorting_internal
+      
+    # A list of custom event identifiers that this template event is capable of triggering. 
+    # These identifiers can be used in Home Assistant automations or ESPHome scripts to perform actions when the event occurs.
+    # event_trigger:  used as event_type
+    
+    event_types: 
+      - "start_session"
+      - "stop_session"
+
+    # Optional variables:
+    icon: "mdi:motion-sensor"
+    
+    # https://www.home-assistant.io/integrations/event/#device-class
+    # The following device classes are supported by event entities:
+    # none doorbell, button, motion for event
+    device_class: "button"   
+    
+    # An (LOCAL ESPHOME) automation to perform when an event is triggered
+    # This automation will be triggered when an event of the specified types is triggered . specified means configured I guess
+    
+    # an HOME ASSISTANT automation can also be triggered when this custom event is received
+
+    
+    on_event:
+      then:
+        # executed when yaml  does - event.trigger:  with param id: esphome_cells_custom_event and event_type: "cells_balanced"
+        # id(cells_custom_event).trigger("cells_unbalanced");
+        
+        #- logger.log: "esphome event triggered, ie 'created' in homeassistant. this was done somewhere else in esphome (eg button pressed)"
+        - lambda: |-
+            // 
+            // In Lambdas you can get the event type from the trigger with event_type.
+            ESP_LOGD("event", "esphome custom event on_event: %s triggered (ie created in HA) from somewhere in yaml.", event_type.c_str());
+       
+        # [D][event:081]: esphome custom event on_event: cells_unbalanced triggered (ie created in HA) from somewhere in yaml.
+               
+    
+
+    
+    
+
+            
+           

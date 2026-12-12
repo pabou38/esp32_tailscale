@@ -1,0 +1,99 @@
+
+    
+###############
+# SCRIPT 
+###############
+
+#https://esphome.io/components/script.html
+
+
+script:
+
+####################
+# shutdown NAS
+###################
+
+
+  - id: script_shutdown_nas
+    mode: single 
+    
+    
+    # param not used
+    parameters:
+      param_int: int 
+      param_str: string       
+    
+    then:    # list of ACTIONS
+    
+      - logger.log:
+          format: 'shutdown NAS %d , %s'
+          args:
+            - param_int
+            - param_str.c_str()
+          tag: "script_shutdown NAS"
+    
+    
+      # https://esphome.io/automations/actions/#if-action
+      
+      # NOTE: this is an ESPhome template homeassistant sensor. 
+      # input_boolean.prevent_nas_shutdown
+
+      # DEFAULT BEHAVIOR WITHOUT HA ? ie is false also for unknown, unavailable ? 
+      # could check api_connected      
+       
+       
+      - if:
+          condition:         
+            lambda: 'return id(prevent_nas_shutdown).state;'
+          
+          then:
+          
+            - logger.log: "esphome template binary sensor homeassistant prevent is true. DO NOT shutdown NAS"  
+            - text_sensor.template.publish:
+                id: info
+                state: "timer expired but keep NAS up"              
+            
+          else:   
+                 
+            - logger.log: "esphome template binary sensor homeassistant prevent is NOT true (could be unavailable, unknown ..?). shutdown NAS" 
+            - text_sensor.template.publish:
+                id: info
+                state: "timer expired. shuting NAS down"  
+            - binary_sensor.template.publish:
+                id: nas_up
+                state: !lambda 'return false;'     
+
+
+            #####################
+            # use the NAS shutdown url 
+            #####################            
+
+            - http_request.get:      
+               url: $nas_shutdown_url 
+               capture_response: false               
+     
+      
+      
+#####################
+# Home Assistant
+#####################
+# DEPENDANCY on ha
+# toggle, prevent shutdown when timer EXPIRED 
+ 
+# at boot (HA running), or when changed in HA
+# [D][homeassistant.binary_sensor:024]: 'input_boolean.prevent_nas_shutdown': Got state OFF
+
+# WHAT IS the state when NOT connected to HA ?
+
+# https://esphome.io/components/binary_sensor/homeassistant/
+
+binary_sensor:
+
+  - platform: homeassistant  
+    entity_id: input_boolean.prevent_nas_shutdown
+    id: prevent_nas_shutdown
+
+    device_class: lock # https://www.home-assistant.io/integrations/binary_sensor/#device-class
+    icon: mdi:nas # 
+    web_server:
+        sorting_group_id: sorting_internal

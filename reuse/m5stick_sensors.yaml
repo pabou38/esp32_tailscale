@@ -1,0 +1,115 @@
+
+#####################
+# SENSORS
+#####################
+
+# https://esphome.io/components/sensor/index.html
+# The template sensor platform allows you to create a sensor with templated values using lambdas.
+# The homeassistant sensor platform allows you to create sensors that import states from your Home Assistant instance using the native API.
+# The uptime sensor allows you to track the time the ESP has stayed up for in seconds. Time rollovers are automatically handled. 
+# The wifi_signal sensor platform allows you to read the signal strength of the currently connected WiFi Access Point.
+
+# on_value, on_value_range, on_raw_value
+
+sensor:
+
+
+  # M5 stick cplus2
+  # Battery voltage measured through ADC1_CH2. PLUS2 has a voltage divider, so reading needs to be multiplied by 2
+  
+  - platform: adc
+    pin: GPIO38
+    attenuation: 12db
+    update_interval: 60s
+    name: "M5Stick-Cplus2 Battery Voltage"
+    filters:
+      - multiply: 2.0
+
+    
+  # M5stick: AXP192 power management - must be present to initialize TFT power on
+  
+  # only for plus (not for plus2)
+  
+  #- platform: axp192
+  #  address: 0x34
+  #  i2c_id: bus_a
+  #  update_interval: 30s
+  #  model: M5STICKC
+  #  battery_level:
+  #    name: "M5Stick Battery Level"
+  #   id: "m5stick_batterylevel"
+      
+      
+  # Home assistant input number helper (slider)
+  # max allowed delta volt
+  # min 10, max 500, step 10
+  # used by logic to compare with BMS values
+  
+  # updated at boot, trigger on_value
+  
+  #[11:59:56][D][homeassistant.sensor:024]: 'input_number.delta_cell': Got state 62.00
+  #[11:59:56][D][sensor:094]: 'delta': Sending state 62.00000 Volt with 1 decimals of accuracy
+  #[11:59:56][D][ha sensor on_value:236]: HA sensor was updated (possibly boot) 62.0000 62.0000
+  #[11:59:56][D][ha sensor on_value:242]: max delta global before update 0.1500
+  #[11:59:56][D][ha sensor on_value:243]: value from HA 62.0000
+  #[11:59:56][D][ha sensor on_value:247]: max delta global after update 0.0620
+  #[11:59:56][D][ha sensor on_value:248]: value from HA 62.0000
+  #[11:59:56][D][HA sensor:258]: max delta cell updated from HA: 62.0
+  
+  
+  
+  
+  
+################
+# binary sensor
+################
+# https://esphome.io/components/binary_sensor/
+# on_press, on_release, on_state, on_click, on_double_click, on_multi_click
+# With binary sensor filters you can customize how ESPHome handles your binary sensor values even more. They are similar to Sensor Filters.
+# You can access the current state of the binary sensor in lambdas using id(binary_sensor_id).state.
+
+# The template binary sensor platform allows you to define any lambda template and construct a binary sensor out if it.
+# The GPIO Binary Sensor platform allows you to use any input pin on your device as a binary sensor.
+# The homeassistant binary sensor platform allows you to create binary sensors that import states from your Home Assistant instance using the native API.
+# The Status Binary Sensor exposes the node state (if it’s connected to via MQTT/native API) for Home Assistant.
+
+# VARIOUS sensor types: touch, mechanical, nfc, presence, 
+
+# HOME Assistant
+# status shows in Diagnostics tile, need to add to dashboard
+
+
+binary_sensor:
+          
+      
+    # M5stick physical buttons
+    - platform: gpio
+      pin:
+        number: GPIO37
+        inverted: true
+      name: M5stick Button A
+      on_press:
+       then:
+         #- light.turn_on: led1
+         - switch.turn_on: M5stick_led
+         - logger.log: "M5stick button A PRESS"
+         
+      on_release:
+       then:
+         - switch.turn_off: M5stick_led
+         - logger.log: "M5stick button A RELEASE"
+          
+
+    - platform: gpio
+      pin:
+        number: GPIO39
+        inverted: true
+      name: M5stick Button B
+      on_press:
+        then:
+         - logger.log: "M5stick button B PRESS"
+         # use ESPhome user define service as action in HA's automation
+         
+      on_release:
+        then:
+        - logger.log: "M5stick button B PRESS"

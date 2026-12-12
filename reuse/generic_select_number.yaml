@@ -1,0 +1,519 @@
+
+##########################
+# select, number
+##########################
+
+
+##### SEE ALSO ha_integration for homeassistant 
+#      sensor, binary_sensor, text_sensor, number
+
+
+# for all can use 
+
+# name: "My Sensor 2"
+# web_server:
+#   sorting_weight: -1 # Smaller numbers will be displayed first
+#   sorting_group_id: sorting_group_10 # Groups with a smaller sorting_weight will be displayed first. definition in web_server.yaml
+
+
+
+##################
+# globals
+###################
+#https://esphome.io/components/globals.html
+
+# In some cases you might need to share a global variable across multiple lambdas.
+
+# ACTIONS: globals.set
+
+# LAMBDA: 
+# id(my_global_var) = 10; if id(my_global_number) == 3
+
+# HAS NO .state
+# id(gobal).state : compile error
+
+
+globals:
+   
+  - id: my_global_number # Give the global variable an ID so that you can refer to it later in lambdas.
+    type: int  # The C++ type of the global variable, for example bool , int , float, int[50]
+    restore_value: false # eeprom ? Whether to try to restore the state on boot up.
+    initial_value : '-1' #  The value with which to initialize this variable if the state can not be restored or if state restoration is not enabled. This needs to be wrapped in quotes!
+  
+
+    #  updated by set_action of select
+  - id: my_global_select_str
+    type: std::string
+    restore_value: false
+    max_restore_data_length: 24 # str only, allocate n+1
+    initial_value : '"not init"'  # double quote, IF not restore 
+    
+    
+
+###########################################
+# select
+###########################################
+# https://esphome.io/components/select/ CORE + all 
+# https://esphome.io/components/index.html#select-components   ALL 
+
+# A select entity is basically an option list that can be set by either yaml, hardware or the user/frontend.
+
+# platform: core, template (including HA????) , logger, also LVGL, modbus, tuya
+
+
+# TRIGGER: on_value
+# CONDITION:
+# ACTION: select.set, select.set_index, select.next, select.previous, select.first, select.last, select.operation 
+# LAMBDA:
+#   auto call = id(my_select).make_call();
+#   call.set_option("Happy");
+#   call.perform();
+#  
+#   auto state = id(my_select).state.c_str();
+#   auto size = id(my_select).size();
+#            // .index_of(<option value>): Retrieve the index offset for an option value.
+#            // .active_index(): Retrieve the index of the currently active option.
+#            // .at(<index offset>): Retrieve the option value at a given index offset.
+#            // .has_option(<option value>): Check if the select contains the given option value.
+#            // .has_index(<index offset>): Check if the select contains an option value for the given index offset.
+
+   
+select:
+
+  ######################
+  # platform: logger
+  ######################
+  
+  # https://esphome.io/components/select/logger
+  # create a Select that can be used to change the log level of the logger component.
+  # update ESPhome
+  
+  - platform: logger
+    name: "select Logger level change" # 2025 version only
+    
+    
+  ######################
+  # platform: template
+  ######################
+    
+  # https://esphome.io/components/select/template
+  # The template Select platform allows you to create a Select with templated values using lambdas.
+  
+  # ACTION select.set
+  # You can also set an option for the template select from elsewhere in your YAML file with the select.set Action.
+  
+  # NOTE TO MYSELF: I store the value in a global, vs accessing the select component. this may work for select, but mess with number 
+
+  
+  - platform: template
+    name: "Template select"
+    id: template_select
+    
+    icon: "mdi:emoticon-outline"
+    
+    options: # The list of options this Select has.
+      - "option1"
+      - "option2"
+      - "option3"
+      
+      
+    ### use either update_interval and lambda
+    ### or set_action / on_value 
+      
+    # The interval on which to update the select by executing the lambda. Defaults to 60s
+    #update_interval: 60s
+    
+    # Lambda to be evaluated every update interval (see above) to get the current option of the select.
+    #lambda: 
+    
+   
+    # when in OPTIMISTIC, any command sent to the Template Select will immediately update the reported state.
+    # cannot be used with lambda
+    
+    # If you don’t set a lambda and optimistic is false (default), updates to the select component state will need to be taken care of 
+    #    as part of your set_action using id(my_select).publish_state(x); (in a lambda). 
+
+    # true: select state is AUTOMATICALLY updated
+    optimistic: true
+    
+    # The option to set the option to on setup if not restored with restore_value. 
+    # Cannot be used with lambda. Defaults to the first option in the options list.
+    initial_option: "option2"    
+    
+    # Saves and loads the state to RTC/Flash. Defaults to false.
+    restore_value: false # 
+    
+   
+    
+    ################
+    # If you don’t set a lambda and optimistic is false (default), updates to the select component state will need to be taken care of 
+    #    as part of your set_action using id(my_select).publish_state(x); (in a lambda). 
+
+    # Do not use select.set Action here, as this would generate a loop. 
+    # Also, don’t use id(my_select).state = x as this won’t have the desired effect (e.g. HA won’t update with the change).
+    
+    ##### NOTE: both set_action and on_value triggered when update from web
+    
+    ######## set_action         
+    # The action that should be performed when the remote (like Home Assistant’s frontend) requests to set the Select option. 
+    # The new option is available to lambdas in the x variable. 
+    # You can access the most recent state of the select in lambdas using id(select_id).state. ie somewhere else ?
+    
+    set_action:
+    
+      - lambda: |-
+          // i not defined 
+          // x is new option. str
+          ESP_LOGD("pb select template. set_action. lambda", "chosen option: %s", x.c_str());
+                 
+          if (x == "option1") ESP_LOGD("select lambda set_action from remote", "this is option1"); 
+          else ESP_LOGD("pb select template. set_action. lambda", "this is NOT option1"); 
+          
+          // set global. str
+          id(my_global_select_str) = x;
+          
+          ESP_LOGD("pb select template. set action. lambda. set global", "global read back: %s", id(my_global_select_str).c_str());
+
+      # another logging
+      - logger.log:
+          format: "pb select template. set action. Chosen option: %s"
+          args: ["x.c_str()"]
+          tag: "my select"
+          
+          
+          
+      # update ANOTHER text sensor (test_select template sensor), by publishing a value;  for debug
+      - text_sensor.template.publish:
+          id: test_select
+          state: !lambda 'return x;'
+          
+      - delay: 2sec
+      
+      # another way to do the above
+      - lambda: |-
+          // update again template sensor
+          id(test_select).publish_state(x);
+                            
+
+
+    ######## on_value  
+    # This automation will be triggered whenever a value is set/published, even if the value is the same as before
+    # In Lambdas you can get the value from the trigger with x and the index offset of the selected value with i.
+    # not only from front end
+    
+    on_value:
+      then:
+        - logger.log:
+            format: "select template. on value. selected option: %s (index %d)"
+            args: ["x.c_str()", "i"]
+            tag: "my select"
+        
+       
+        - lambda: |-
+            // TRIGGER , ie new value, ie x is a str. if %d, x funky number (address) vs content
+            ESP_LOGD("select template. on_value. lambda", "new value: %s, index: %d", x.c_str(), i);
+            
+            // STATE from id(template_select).state
+            auto tstate = id(template_select).state.c_str(); // use auto otherwize not declared. auto deduct type
+            ESP_LOGD("select template. on_value. lambda", "state: %s", tstate);
+            
+            // SIZE
+            auto size = id(template_select).size();
+            ESP_LOGD("select template. on_value. lambda", "size , ie  %d options", size);
+            
+            // INDEX OF
+            auto index = id(template_select).index_of("option1");
+            if (index.has_value()) {
+             ESP_LOGD("select template. on_value. lambda", "'option1' is at index: %d", index.value());
+             } else {
+                ESP_LOGD("select template. on_value. lambda", "There is NOT option1");
+               
+             }
+             
+            // access x, str
+            if (x == "option1") ESP_LOGD("select template. on_value. lambda", "test x, this is option1"); 
+             else ESP_LOGD("select template. on_value. lambda", "test x, this is NOT option1"); 
+      
+            // .index_of(<option value>): Retrieve the index offset for an option value.
+            // .active_index(): Retrieve the index of the currently active option.
+            // .at(<index offset>): Retrieve the option value at a given index offset.
+            // .has_option(<option value>): Check if the select contains the given option value.
+            // .has_index(<index offset>): Check if the select contains an option value for the given index offset.
+            
+            
+            // set global
+            id(my_global_select)= x;
+            
+            // !!!!!!!! use id(a).c_str() in LOG, can use a in C logic
+            ESP_LOGD("pb select template onvalue lambda", "global read back: %s", id(my_global_select).c_str());
+
+            
+            //return(true);
+            
+  # NOTE: no homeassistant platform for select. template does it ????
+               
+            
+   
+   
+#############
+# number
+#############
+
+# https://esphome.io/components/index.html#number-components  ALL , ie CORE + ALL platforms (template, homeassistent, lvgl, modbus, tuya)
+# https://esphome.io/components/number/   CORE
+
+# A number entity is like a sensor that can read a value from a device, 
+#   but is useful when that value can be set by the user/frontend.
+
+# TRIGGER: 
+# on_value, An automation to perform when a new value is published
+# on_value_range An automation to perform when a published value transition from outside to a range to inside
+
+# CONDITIONS: number.in_range
+
+# ACTIONS: number.set, number.increment, number.decrement, number.to_min, number.to_max, number.operation
+# You can also set the number for the template number from elsewhere in your YAML
+
+# LAMBDA id(number_id).state, id(number_id).make_call()
+  # You can access the most recent state of the number in lambdas using id(number_id).state
+  # .state Is NAN if no value has been read or set.
+  
+  
+number:
+
+
+  ####################
+  # platform: template
+  ####################
+
+  # https://esphome.io/components/number/template
+  
+  # https://www.youtube.com/watch?v=7NDAzWRhUQU
+  # unlike HA input.number, input.boolean (helpers, etc, ), this a native to ESPHome. available if HA is down
+  
+  # NOTE TO MYSELF: I store the value in a global, vs accessing the select component. this may work for select, but mess with number 
+  
+  # The template number platform allows you to create a number with templated values using lambdas.
+  - platform: template 
+    name: template number  # so exposed to HA
+    id: template_number  
+
+    max_value: 10
+    min_value: 1
+    step: 1
+    
+    unit_of_measurement: Amps
+    mode: auto # auto, box, slider
+    
+    # id(wifi_bars).set_icon("mdi:wifi-strength-3");
+    # https://www.esphome.app/docs/icons
+    # material design icon.com
+    # HA only ?
+    icon: mdi:youtube
+    
+    # use either update_interval and LAMBDA
+    # or
+    # optimistic, initial value, restore value
+    
+    
+    # on which to update the number by executing the lambda
+    #update_interval: 60s
+    
+    # Lambda to be evaluated every update interval to get the current value of the number.
+    # lambda: 
+    
+    ##### mutually exclusive with LAMBDA
+    # any command sent to the template number will immediately update the reported state.
+    # Either optimistic mode must be enabled, or set_action must be set, to handle the number being set
+    # can use id(template).state (float) is the same as x in lambda
+    optimistic: true
+    
+    #  Saves and loads the state to RTC/Flash.
+    restore_value: true
+    
+    # The value to set the state to on setup if not restored with restore_value. Defaults to min_value.
+    initial_value: 5 
+    
+    
+    # Number Automation: You can access the most recent state of the number in lambdas using id(number_id).state.
+    # on_value: In Lambdas you can get the value from the trigger with x.    red: !lambda "return x/255;"
+    # set_action (Optional, Action): The action that should be performed when the remote (like Home Assistant’s frontend) requests to set the number value. 
+    #  The new value is available to lambdas in the x variable.
+    
+    
+    # when changing from Web UI, both set_action and on_value are triggered
+    
+    
+    
+    ##########################
+    # major WTF
+    # in both set_action and on_value
+    #   testing x (if x == 5), sending x to another template, setting x to a global and reading back WORKS
+    #   BUT logging x, or id(template_number).state DOES NOT id().state= 0, x= 1075970048
+    # GIVE UP FOR NOW. anyway the usefull stuff works
+    # seems only for number, select (str) works better
+    
+    # is this because x is a str ? NO. using x.c_str()  compile, error, x is a float
+    # HOURA. x is a float, cannot use %d 
+    ###########################
+    
+    
+    #################
+    # set ACTION (for TEMPLATE)
+    #################
+
+    # set_action (Optional, Action): 
+    #     The action that should be performed when the remote (like Home Assistant’s frontend) requests to set the number value. 
+    #  The new value is available to lambdas in the x variable.
+    
+    # You can access the most recent state of the number in lambdas using id(number_id).state.
+    
+    # ie can be used in yaml , eg level: !lambda "return x ;"
+    
+    # args args (Optional, list of lambda): 
+    set_action: 
+    
+      # WTF 0, 1075838976  %d, %d
+      # id().state  5.0, 2.0 
+      # looks loke state is previous state and x is the new
+      - logger.log: 
+          format: "pb number template set action: id().state  %0.1f, %0.1f"
+          tag: "pb number template/"
+          args: ["id(template_number).state", "x"]
+          
+          
+      
+      # update test_number template sensor,  for debug
+      - sensor.template.publish:
+          id: test_number
+          #state: !lambda 'return 42.0;'
+          state: !lambda 'return x;'
+          
+      - delay: 2sec
+      
+      # another way to do it
+      - lambda: |-
+          // update again template sensor
+          id(test_number).publish_state(x+1);
+
+                         
+      - lambda: |-
+      
+          // # do I need to store in global to access from elswhere ? or somehow use id(template) ?
+      
+          // x is available and updated
+          // but id(template_number) = address ?  id(template_number).state = 0 
+      
+          ESP_LOGD("pb number template set action lambda/", "accessing x from lambda= %0.1f", x);
+   
+          // access x works
+          if (x >5) {
+          ESP_LOGD("pb number template set action lambda/", "x>5");}
+          
+          else {
+          ESP_LOGD("pb number template set action lambda/", "x<=5");}
+          
+          if (x  == 5) {
+          ESP_LOGD("pb number template set action lambda/", "x=5");}
+          
+          
+          // set global and read back
+          id(my_global_number) = x;
+          ESP_LOGD("pb number template set action lambda/", "global: %d", id(my_global_number));
+          
+
+        
+    #################
+    # on value
+    #################
+    # https://esphome.io/components/number/#number-automation
+    
+    # do I need to store in global to access from elsewhere ? or somehow use id(template).state if optimistic?
+    # in lambda can use x or id(template_number).state IF OPTIMISTIC. both are float , IE NO NEED TO STORE IN DEDICATED GLOBAL
+     
+    on_value:
+                
+      # WTF x: 0, state: 1074266112
+      - logger.log: 
+          format: "pb number template on_value: id().state= %0.1f, x= %0.1f"
+          tag: "pb number template/"
+          args: ["id(template_number).state", "x"]
+          
+     
+     
+      - lambda: |-
+      
+          // if I update the number here, will create a loop and "retrigger" until max value 
+          // meant to be updated from somewhere else
+          //auto call = id(esp_number).make_call();
+          //call.set_value(i);
+          //call.perform(); 
+          //return();
+          
+          
+          // can use x or id(template_number).state IF OPTIMISTIC. both are float
+      
+          ESP_LOGD("pb number template onvalue lambda/", "x: %0.1f, state: %0.1f", x, id(template_number).state);
+          
+          if (x >3) {
+          ESP_LOGD("pb number template onvalue lambda/", "x>3");}
+          
+          else {
+          ESP_LOGD("pb number template onvalue lambda/", "x<=3");}
+          
+          if (x  == 3) {
+          ESP_LOGD("pb number template onvalue lambda/", "x=3");}
+
+          
+          // set global and read back
+          id(my_global_number) = x;
+          
+          // id(gobal).state : compile error
+          ESP_LOGD("pb number template onvalue lambda/", "global: %d", id(my_global_number));
+
+          //return();
+               
+       
+    # An automation to perform when a published value transition from outside to a range to inside
+    # https://esphome.io/components/number/#on_value_range
+    
+    on_value_range:
+      above: 8
+      below: 10
+      then:
+        - logger.log: "pb number template. value range transition above 8 and below 10"
+        
+   
+
+  
+             
+####################
+# some template sensor to test above
+####################
+
+# will be updated by action on number or select components
+
+
+text_sensor:
+
+  - platform: template
+    name: "testing select component"
+    id: test_select
+    
+    update_interval: 10s  # never
+    lambda: |-
+      // should be overwritten with text_sensor.template.publish Action or id(template_text).publish_state("Hello World");
+      return {"testing"};
+    
+
+sensor:
+
+  - platform: template
+    name: "testing number component"
+    id: test_number
+    
+    update_interval: 10s
+    lambda: |-
+      // should be overwritten
+      return 42.0;
+

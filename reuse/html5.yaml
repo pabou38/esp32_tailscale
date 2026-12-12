@@ -1,0 +1,46 @@
+
+    ##################
+    # html5 notif
+    ##################
+    
+    - homeassistant.action:
+        # The HTML5 Push Notifications integration enables you to receive push notifications to Chrome or Firefox, no matter where you are in the world. html5 also supports Chrome and Firefox on Android, which enables native-app-like integrations without actually needing a native app.
+        # Your Home Assistant instance is accessible from outside your network over HTTPS or can perform an alternative Domain Name Verification Method on the domain used by Home Assistant.
+        # http://192.168.1.206:8123/profile/general
+        # Receive notification Requires SSL enabled for frontend. Learn more
+        # https://www.home-assistant.io/integrations/html5
+        
+        action: notify.html5
+        # "variable" title and message will be passed to HA (see below yaml for HA action
+        
+        # action: notify.persistent_notification
+         #data:
+         #  message: porte palier ouverte (persistant notification)
+         #  title: porte palier ouverte (persistant notif)
+         
+        data:
+          title: "ESPHOME executes HA ACTION: native API connected"
+          
+        # This is evaluated on the Home Assistant side with Home Assistant’s templating engine.
+        data_template: 
+          message: "this is it: {{ my_variable }}"
+        variables:
+          # Values are lambdas and will be evaluated before sending the request.
+          my_variable: |-
+            //return id(my_sensor).state;
+            return(42); 
+            
+        # Enable capturing the response from the Home Assistant action call. When enabled, on_success must be configured. Defaults to false.
+        capture_response: false
+        #response_template (Optional, templatable, string): Optional Jinja template to process the action response data. This template is evaluated on the Home Assistant side with Home Assistant’s templating engine. Requires capture_response: true.        
+        #on_success (Optional, Automation): Optional automation to execute when the Home Assistant action call succeeds. When capture_response: true, the response data is available as a response variable of type JsonObjectConst. See Action Response Handling.
+        #on_error (Optional, Automation): Optional automation to execute when the Home Assistant action call fails. See Action Response Handling.    
+            
+            
+    - homeassistant.action:
+        action: notify.html5
+        data:
+          my_message: "ESPHOME executes HA ACTION: native API connected"
+          value_int: '42'
+          value_float: '1.1'
+      

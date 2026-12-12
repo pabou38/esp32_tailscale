@@ -1,0 +1,247 @@
+
+# https://esphome.io/components/button/
+
+
+####################
+# button
+####################
+
+
+button:
+
+ # https://esphome.io/components/button/wake_on_lan/
+ 
+ # NOTE: not used directly. pushed in start session
+  - platform: wake_on_lan
+    name: "Wake-up NAS"
+    id: wake_nas
+    icon: "mdi:nas"
+    
+    # MAC Address must consist of 6 : (colon) separated parts.
+    target_mac_address: $nas_mac
+   
+    web_server:
+        sorting_group_id: sorting_internal # Groups with a smaller sorting_weight will be displayed first.    
+   
+
+#########################
+# session start button
+#########################
+ 
+  - platform: template
+    name: "start session"
+    icon: "mdi:account-arrow-right"
+    device_class: identify
+    internal: false  
+    web_server:
+        sorting_group_id: sorting_user    
+    
+    on_press:
+    
+      - logger.log: "start session. wake on lan"    
+      
+      # push wake on lan button
+      - button.press: wake_nas      
+      
+      # HA custom event
+      #- logger.log: "start session. trigger esphome custom event start session"      
+      #- event.trigger:
+      #    id: esphome_custom_event_tailscale
+      #    event_type: "start_session"
+          
+      # starts timer    
+      - logger.log: "start session button. script restartable timer"          
+      - script.execute:     
+          id: script_restartable_timer
+          #delay_sec: !lambda 'return(60);'
+          delay_sec: $timer_sec
+      
+
+          
+      - logger.log: "start session button. test if NAS is ALREADY UP"
+      - text_sensor.template.publish:
+          id: info
+          state: "checking if NAS is already up. this will take ~ 30sec"        
+      
+      ########################
+      # test NAS already up (with retries)
+      ########################
+       # no need to wait for NAS to boot      
+      - script.execute:     
+          id: script_test_nas_up
+          test_url: $nas_test_up_url
+          
+      - lambda: |-
+             ESP_LOGD("script test nas up", "waiting for script completion") ;
+
+      # wait before accessing global                   
+      - script.wait:
+          id: script_test_nas_up
+          
+      - lambda: |-
+             ESP_LOGD("script test nas up", "has returned : %d" , id(ret_script_test_nas_up)) ;
+             // [D][test nas up:082]: returned : 0    ie false is 0   
+             
+   
+      # test if NAS responded 
+      - if:
+          condition:
+            lambda: 'return  id(ret_script_test_nas_up);'            
+            
+          then:
+            ####################          
+            # NAS ALREADY up 
+            ####################            
+            - logger.log: "NAS already ready. enjoy"
+            - binary_sensor.template.publish:
+                id: nas_up
+                state: !lambda 'return true;'                 
+            - text_sensor.template.publish:
+                id: info
+                state: "NAS is already ready. enjoy .."            
+           
+                
+          else: 
+          
+            ####################
+            # NAS down. wait for NAS to boot
+            ####################          
+            # NAS not yet started. ie still booting  
+            
+            - logger.log: "wait xmn for NAS to boot and try again"            
+            - binary_sensor.template.publish:
+                 id: nas_up
+                 state: !lambda 'return false;'            
+            - text_sensor.template.publish:
+                id: info
+                state: "NAS not ready. Wait 3-4mn for NAS to boot and application to start. is NAS up will lit when ready"                
+                
+                
+            ################
+            # boot delay
+            ################
+            - delay: $delay_nas_boot  
+            
+            - logger.log: "delay expired. NAS should have booted by now. check if ready again"            
+            - text_sensor.template.publish:
+                id: info
+                state: "testing if NAS is ready" 
+                
+            ########################   
+            # test NAS up  (again)
+            ########################
+            - script.execute:     
+                id: script_test_nas_up
+                test_url: $nas_test_up_url
+          
+            - lambda: |-
+               ESP_LOGD("script test nas up", "waiting for script completion") ;
+
+            # wait before accessing global                   
+            - script.wait:
+                id: script_test_nas_up
+          
+            - lambda: |-
+                  ESP_LOGD("script test nas up", "has returned after wait: %d" , id(ret_script_test_nas_up)) ; 
+                  
+            - if:
+                condition:
+                  lambda: 'return  id(ret_script_test_nas_up);' 
+
+                ################
+                # NAS now up
+                ################                
+                then:             
+                  - logger.log: "NAS is ready. enjoy"  
+                  - binary_sensor.template.publish:
+                      id: nas_up
+                      state: !lambda 'return true;' 
+                  - text_sensor.template.publish:
+                      id: info
+                      state: "NAS is ready. enjoy .."            
+
+                      
+                else:
+                  ################
+                  # NAS still down
+                  ################ 
+                  # could not start NAS 
+                  - binary_sensor.template.publish:
+                      id: nas_up
+                      state: !lambda 'return true;'                   
+                  - text_sensor.template.publish:
+                      id: info
+                      state: "NAS could be be started !!!! WTF"  
+                      
+                  # what else to do                      
+                        
+  
+# no stop_session button    
+
+
+##################
+# template
+##################
+
+# no lambda , so no update interval
+# publish from somewhere else
+
+#- text_sensor.template.publish:
+#  id: template_text
+#  state: "Hello World"
+#  state: !lambda 'return "Hello World";'
+
+
+################
+# on/off binary sensor to indicated whether test nas up succedeed
+################
+# init at ESP32 boot (template have no default)
+# set by test nas up (ie button press start session). UP means both NAS and media APP are ready
+# NOTE: will show "DOWN" at ESP32 boot, because NAS is not tested yet
+#   could use a 3 state sensor. UP, DOWN, UNKNOWN, but more work
+#   anyway, nobody look at the ESP32 display 
+
+binary_sensor: 
+
+  - platform: template
+    name: "NAS ready ?"
+    id: nas_up # to access from outside
+    icon: mdi:nas
+    device_class: Running    
+    
+    web_server:
+      sorting_group_id: sorting_user
+      
+ 
+################
+# template text sensor: info box
+################ 
+# writen to from somewhere else in yaml
+      
+text_sensor:
+
+  - platform: template    
+    name: "info"    # id without name makes entity internal
+    id: info
+    icon: "mdi:information-box"
+    web_server:
+      sorting_group_id: sorting_user
+     
+ 
+################
+# template  sensor: configured timer value
+################
+# updated at boot. does not change 
+#  from substitution (sec)  / 60, ie in mn
+
+sensor:
+
+  - platform: template    
+    name: "timer limit"    # id without name makes entity internal
+    id: timer_limit
+    icon: "mdi:information-box"
+    web_server:
+      sorting_group_id: sorting_user
+      
+    unit_of_measurement: "mn"
+    accuracy_decimals: 0

@@ -1,0 +1,71 @@
+
+### template for customization
+### customize and copy to app specific
+# spi typically used for display 
+# i2c typically used for onboard sensors and camera
+
+#############
+# i2c
+#############
+# https://esphome.io/components/i2c.html
+
+i2c:
+
+  - id: i2c_bus_a # typically touchscreen bus. GT911 i2c
+    sda: GPIO19
+    scl: 
+      number: GPIO45
+      ignore_strapping_warning: true  # fails is not a strapping: GPIO9 is not a strapping pin.
+
+    scan: True  # If ESPHome should do a search of the I²C address space on startup. Defaults to true.
+    
+    sda_pullup_enabled: true # Enable the internal pullup resistor for the SDA pin. Defaults to true.
+    scl_pullup_enabled: true
+    frequency: 50kHz # Set the frequency the I²C bus should operate on. Defaults to 50kHz. Values are 10kHz, 50kHz, 100kHz, 200kHz, … 800kHz.
+ 
+ 
+#  - id: i2c_bus_b
+#    sda: GPIO41 # (or GPIO 41 on the external PMOD connector)
+#    scl: GPIO40 # or GPIO 9 (or GPIO 40 on the external PMOD connector)
+#    scan: true
+#    sda_pullup_enabled: true
+#    scl_pullup_enabled: true
+#    frequency: 50kHz
+
+
+ 
+###############
+# spi
+###############
+# https://esphome.io/components/spi/
+
+spi:
+  clk_pin: GPIO48   # required
+  mosi_pin: GPIO47
+  #miso_pin:
+  id: lcd_spi
+  
+  # Controls which hardware or software SPI implementation should be used.
+  # Value may be one of any (default), software, hardware, spi, spi2 or spi3
+  interface: hardware
+  
+  # cs pin (and data rate, spi mode,) is specified in device which refers to spi
+  
+  
+
+################
+# i2c device
+################
+# General-purpose I²C device component that can be used to communicate with hardware not supported by a specific component. 
+# It allows selection of the I²C address. Reads and writes on the device can be performed with lambdas
+  
+# https://esphome.io/components/i2c_device/
+
+#i2c_device:
+#  id: i2cdev
+#  address: 0x2C
+
+# on...:
+#then:
+#   - lambda: !lambda |-
+#       id(i2cdev).write_byte(0x00, 0x12);

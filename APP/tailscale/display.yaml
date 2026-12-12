@@ -1,0 +1,229 @@
+# https://github.com/Csontikka/esphome-tailscale
+
+# https://github.com/slochewie/M5StickS3-MQTT-Counter/blob/main/m5StickS3-mqtt-counter.yaml
+# https://github.com/charrus/m5stick_ha_voice 
+
+    
+###################
+# display
+###################
+
+# https://esphome.io/components/display/index.html
+
+# Text based displays like 7-Segment displays or LCD displays.
+# Graphical serial displays like Nextion TFT LCD Display that have their own processors for rendering.
+# Graphical binary displays which can toggle ON/OFF any pixel, like E-Paper, OLED or TFT displays.
+
+# display rendering code (pixel displays) as lambda.  passed a variable called it which represents the rendering engine object.
+# The top left is always the origin of the pixel
+
+# x always represents the horizontal axis (width)
+# y the vertical axis (height)
+
+# ----------- X (W)
+# |
+# |
+#
+# Y (H)
+
+# https://esphome.io/components/display/mipi_spi/
+
+display:
+  
+  - platform:  mipi_spi 
+    model: ST7789V
+    
+    cs_pin: GPIO41
+    dc_pin: GPIO45
+    reset_pin: GPIO21
+    data_rate: 20MHz
+    spi_id: display_spi
+    
+    id: sticks3_display
+    
+    rotation: 270   # landscape      H 135, W 240   USB on left
+ 
+    
+    dimensions:
+      width: 135
+      height: 240
+      # Specify an offset for the x-direction of the display, 
+      # typically used when an LCD is smaller than the maximum supported by the driver chip. Default is 0
+      offset_width:  52 #52   with this it looks like X,y = 0 is on top of display
+      offset_height: 40 #40
+      
+      
+    update_interval: 5s  # default 5s
+    
+    invert_colors: true
+    
+
+    
+    # The lambda to use for rendering the content on the display. See Display Rendering Engine for more information.
+    # https://esphome.io/components/display/#display-engine
+    # So when you want to write some text or sensor values to the screen you will be writing in C++ code
+    
+    lambda: |-
+      auto green = Color(0, 255, 0);  
+      auto red = Color(255, 0, 0);
+      auto error_color = Color(0,120,240);
+      
+      auto black = Color(0, 0, 0);
+      auto white = Color(255, 255, 255);    
+      
+      auto margin_1 = 20;   // 
+      
+      //ESP_LOGD("lambda", "refresh display");
+      
+      bool is_nas_up = id(nas_up).state;
+      
+      // use id(tailscale_time) if tailscale compiled in. id(sntp_time) otherwize
+      // cannot use if (test_mode) to "selectively" define. need to comment one line before compile
+      //auto stamp = id(sntp_time).now();
+      auto stamp = id(tailscale_time).now();   // tailscale compiled in      
+          
+          // name of entity created
+          // https://github.com/Csontikka/esphome-tailscale/blob/main/packages/tailscale/tailscale.yaml
+      
+          // get entity in C++ variables
+          auto connected = id(tailscale_connected).state;
+          auto vpn_ip = id(tailscale_ip_address).state;
+          
+          
+          // 2 local, 1 derp  pi4, cloud, victor  disconnect victor 1 local, 1 derp
+          
+          auto derp = int(id(tailscale_peers_derp).state);   // need int() , used as %d
+          auto direct = int(id(tailscale_peers_direct).state);
+          
+          auto ha_route = id(tailscale_ha_connection_route).state;
+          auto ha_ip = id(tailscale_ha_connection_ip).state;
+          
+          auto timer = int(id(timer_duty_time).state);
+          auto uptime = int(id(tailscale_uptime).state);           
+      
+       //ESP_LOGD("lambda", "refresh display");
+       
+       
+       // In each cycle, the display is automatically cleared before the lambda is executed    
+       //it.fill(Color(0, 0, 0));       
+     
+      // header line: current time "%a %Y-%m-%d %H:%M:%S"  "%m-%d %H:%M:%S"
+      
+      
+      // time stamp  and session timer
+      
+      it.strftime(0, 0, id(roboto_12), "%H:%M", stamp);
+      if (connected) {
+         // real time value of session timer. if not 0 and keeps increasing, this means a session ongoing , ie someone has pushed start session button
+         // color BLACK. white on green background not readable
+          it.printf(it.get_width(), 0 , id(roboto_12), Color::WHITE ,  TextAlign::TOP_RIGHT, "session timer: %d" , timer); 
+       }
+       else {
+        it.print(it.get_width(), 0, id(roboto_12),  TextAlign::TOP_RIGHT, "no session");
+       }
+      
+      
+      
+      
+      // wifi and HA connection status      
+      if (id(wifi_interface).is_connected())
+         it.print(0, margin_1, id(roboto_12), green, id(ip_addr).state.c_str());
+      else
+         it.print(0, margin_1, id(roboto_12), red, "no wifi");
+         
+      if(id(api_id).is_connected())
+        it.print(it.get_width(), margin_1, id(roboto_12), green,  TextAlign::TOP_RIGHT, "Home Assistant OK");
+      else
+        it.print(it.get_width(), margin_1, id(roboto_12), red,  TextAlign::TOP_RIGHT,"HA not connected");
+        
+        
+     
+      
+      // rectangle green/red for vpn connected
+      // if connected vpn uptime
+      if (connected)
+       { it.filled_rectangle(0, 2*margin_1, it.get_width(), margin_1, green); 
+         it.print(0, 2*margin_1, id(roboto_12), Color::BLACK,  vpn_ip.c_str()); 
+         
+         // vpn uptime in MN
+         // color BLACK. white on green background not readable
+          int uptime_mn =  int(uptime/60);
+          it.printf(it.get_width(), 2* margin_1, id(roboto_12), Color::BLACK ,  TextAlign::TOP_RIGHT, "vpn uptime: %dmn" , uptime_mn); 
+        
+        }      
+      else
+        { it.filled_rectangle(0, 2*margin_1, it.get_width(), margin_1, red);
+          it.print(0, 2*margin_1, id(roboto_12), Color::WHITE, "vpn not connected");        
+          
+          }
+          
+          
+        // numbers of peers connected (derp, local)
+        // INT
+        it.printf(0, 3* margin_1, id(roboto_12), Color::WHITE , TextAlign::TOP_LEFT,  "peers DERP: %d" , derp);
+        // ALIGN rigth
+        it.printf(it.get_width(), 3* margin_1, id(roboto_12), Color::WHITE ,  TextAlign::TOP_RIGHT, "peers direct: %d" , direct); 
+        
+        // Home Assistant route, ip
+        it.printf(0, 4* margin_1, id(roboto_12), Color::WHITE , TextAlign::TOP_LEFT,  "HA route: %s" , ha_route.c_str());
+        // ALIGN rigth
+        it.printf(it.get_width(), 4* margin_1, id(roboto_12), Color::WHITE ,  TextAlign::TOP_RIGHT, "HA IP: %s" , ha_ip.c_str()); 
+        
+        
+      // rectangle green/red if NAS is ready or not ready/not tested yet
+      if (is_nas_up)
+       { it.filled_rectangle(0, 5*margin_1, it.get_width(), margin_1, green); 
+         it.print(0, 5*margin_1, id(roboto_12), Color::BLACK, "nas ready"); 
+        }
+      
+      else
+        { it.filled_rectangle(0, 5*margin_1, it.get_width(), margin_1, red);
+          it.print(0, 5*margin_1, id(roboto_12), Color::WHITE, "nas not ready or not tested yet"); 
+          }
+         
+      
+        
+      
+
+
+######################
+# backligth
+######################    
+
+# https://esphome.io/components/display/mipi_spi/#lcd-backlights 
+# This backlight is not controlled by the driver, but can be controlled by a separate GPIO pin. 
+# Depending on the display, the backlight may be active high or active low, and may be able to be dimmed using a Monochromatic with a Ledc. 
+
+
+# either ledc, monochromatic (pwm, variable brigtness
+# or GPIO, binary
+# seems to be needed to turn backligth on
+
+
+    
+    
+    
+#output:
+#  - platform: gpio
+#    id: lcd_backlight_output
+#    pin: GPIO38
+
+#light:
+#  - platform: binary
+#    id: lcd_backlight
+#    output: lcd_backlight_output
+#    restore_mode: ALWAYS_ON
+    
+    
+output:
+  - platform: ledc
+    pin: GPIO38
+    id: lcd_backlight_raw
+    frequency: 1000Hz
+
+light:
+  - platform: monochromatic
+    id: backlight
+    output: lcd_backlight_raw
+    restore_mode: ALWAYS_ON
+    default_transition_length: 0s

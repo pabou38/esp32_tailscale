@@ -1,0 +1,162 @@
+
+    
+###############
+# SCRIPT 
+###############
+
+#https://esphome.io/components/script.html
+
+
+########################
+# test if NAS is up by testing a given url
+########################
+
+
+#- script.execute:     
+#    id: script_test_nas_up
+#    test_url: "http://192.168.1.55:80"
+
+
+# while loop calling script test_url  
+#   exit while loop if test_url OK OR a counter (retries)
+# when while loop exited, test to see ALL test_url failed
+# update UI 
+#  set bool global with status
+
+script:
+  - id: script_test_nas_up
+    mode: single   
+    
+    parameters:
+      test_url: string       # an endpoint which should return 200
+    
+    then:    # list of ACTIONS
+      - logger.log:
+          format: 'test nas up url: %s'
+          args:
+            - test_url.c_str()
+          tag: "script test nas up"   
+
+    # https://esphome.io/automations/actions/#while-action
+    
+    # set global to make sure 1st while is executed
+      - globals.set:
+          id: ret_script_test_url
+          value: 'false'  
+           
+      - globals.set:
+          id: while_counter
+          value: '0' 
+
+
+      # cannot use repeat (fixed number of iteration
+      # manage "break" condition manually
+
+      # execute action (test url) while it failed (ie retry) AND counter is less than a limit
+      #  counter limit hardcoded here
+      - while:     
+         
+         condition: # https://esphome.io/automations/actions/#common-conditions
+           and: # same as all and default if just list
+             - not:            
+                 lambda: 'return  id(ret_script_test_url);'
+             - lambda: 'return (id(while_counter) < 2);'
+             
+         then:
+           # debug logging
+           - logger.log: "while loop condition are met. increment while counter and call script test url"
+          
+               
+           # call script. (the script  sets global ret_script_test_url)
+           # use the calling script parameter
+           # script.wait, ie http request completes 
+           
+           - script.execute:     
+               id: script_test_url    # does ONE http request
+               # test_url: test_url DOES NOT WORK; uses the string "test_url".
+               # test_url , ie the parameter of this script, is a C variable, 
+               test_url: !lambda 'return test_url;'
+            
+           # wait for global to be set            
+           - script.wait:
+               id: script_test_url   
+              
+                
+           - lambda:  |-
+                //
+                ESP_LOGD("script test nas", "script test url for %s returned (wait complete): %d. while counter: %d" , test_url.c_str(), id(ret_script_test_url), id(while_counter));
+           
+           
+           # delay, increment counter if not OK
+           # do nothing if Ok (while loop will exit)
+           - if:
+               condition:
+                 lambda: 'return  id(ret_script_test_url);'
+               then:
+                 - logger.log: "ret_script_test_url is true. will exit while loop"
+                  # ret is true. ok
+               else:
+                  # ret is false. 
+                 - logger.log: "ret_script_test_url is false. delay, will reenter while loop"   
+
+                  # increment while counter
+                 - globals.set:
+                     id: while_counter
+                     value: !lambda 'return (id(while_counter) +1);'  
+                      
+                 - delay: 5s
+
+           
+      - lambda:  |-
+                // while loop exited
+                ESP_LOGD("while loop ", "while loop exited with status %d. while counter: %d" , id(ret_script_test_url), id(while_counter)); 
+
+      
+
+      #####################
+      # LOOP exited
+      #####################
+      
+      # NAS is up if id(ret_script_test_url) is true / 1
+      #  0 and counter = 3 means it is down 
+
+      # update web UI (template binary sensor, text sensor) entity used in M5stick display  
+      # set return bool in global       
+      # NOTE: web UI updated in caller
+      - if:
+          condition:
+            lambda: 'return id(ret_script_test_url);'
+
+          then:
+             - logger.log: "script test nas up is OK. set global true"                
+             
+             - globals.set:
+                 id: ret_script_test_nas_up
+                 value: 'true'
+             
+          else:
+             - logger.log: "script test nas up FAILED after retries. set global false"
+                         
+             - globals.set:
+                 id: ret_script_test_nas_up
+                 value: 'false'
+          
+      
+      
+
+
+
+#######################
+# globals to store return of script 
+####################### 
+            
+globals:
+ - id: ret_script_test_nas_up
+   type: bool
+   restore_value: no
+   initial_value: 'false'
+   
+ - id: while_counter
+   type: int
+   restore_value: no
+   initial_value: '0'

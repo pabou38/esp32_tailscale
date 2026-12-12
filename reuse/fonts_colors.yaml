@@ -1,0 +1,427 @@
+font:
+
+##################################
+# BIG roster of fonts (including icons) and colors
+##################################
+
+# included as:
+# fonts: !include reuse/fonts_colors.yaml 
+
+# https://esphome.io/components/font/
+
+# NOTE: local fonts are in fonts_files/
+
+# Font Renderer Component  
+#      use any OpenType/TrueType (.ttf, .otf, .woff )
+#      as well as fixed-size PCF and BDF bitmap fonts.
+
+# ESPHome’s graphical rendering engine also has a powerful font drawer which integrates seamlessly into the system. 
+
+###############
+# 3 ways to get FONTS:  locally stored, gfonts or web
+###############
+
+# infered from filename or use type (string): Can be local, gfonts or web ????
+
+#  LOCAL Just grab a .ttf, .otf, .woff, .pcf, or .bdf file from somewhere on the internet and place it inside a fonts folder next to your configuration file.
+#  GFONTS Use the gfonts:// short form to use Google Fonts directly.
+#  WEB Load a font from a URL directly on build.
+
+
+# to get code point:  
+#      https://pictogrammers.com/library/mdi/, select icon, copy code point. SEE ALSO homeassistant mdi:bla 
+
+# https://m3.material.io/blog/introducing-symbols
+
+  ####################
+  # local, ie file
+  ####################
+  # local font: relative to where yaml is, font is a dir
+  # Just grab a .ttf, .otf, .woff, .pcf, or .bdf file from somewhere on the internet and place it, 
+  #  Only .ttf, .woff, .otf, bdf, .pcf files are supported.
+  
+  
+  ###############
+  # download font files to local files
+  ###############
+  # to dowload locally: https://fonts.google.com/
+  # https://fonts.google.com/download/next-steps
+  
+  # Please install the pillow python package to use this feature. (pip install "pillow==10.2.0").
+  # get a zip with many .ttf   bold,thin, ligth,     inc italic. eg lato.zip has 10 tff files
+  
+  # VARIABLE have 2 files (regular, italic)
+  # STATIC have many .ttf, with all combinations
+  
+  ###################
+  # VARIABLE FONTS
+  ###################
+  # ie a single file 
+  
+    # file stored locally
+    
+  - file: 'fonts_files/RobotoCondensed-VariableFont_wght.ttf'  
+    id: opensans
+    size: 20 # heigth in pixel. 20 for scalable, or 1st avaible for bitmap
+    bpp: 1  # bit depth for antialiasing
+    
+    # A list of glyphsets you plan to use. 
+    # Defaults to GF_Latin_Kernel, which contains the basic characters and necessary punctuation and symbols for the English language.
+    
+    # GF_Latin_Core, F_Arabic_Core, GF_Cyrillic_Core, GF_Greek_Core, their Plus variants, 
+    # as well as GF_Latin_African, GF_Latin_PriAfrican and GF_Latin_Vietnamese
+    # EXTENSIVE LIST https://github.com/googlefonts/glyphsets/blob/main/GLYPHSETS.md
+    glyphsets: GF_Latin_Kernel  
+    
+    # A list of characters you plan to use, in ADDITION to the characters defined by the glyphsets option above. 
+    
+    # Adjust this list if you need some special characters 
+    # or want to reduce the size of the binary if you don’t plan to use certain glyphs. 
+    
+    #  Both single characters (a, b, c ) or strings of characters (abc, def ) are acceptable options 
+    #  OR specify the unicode codepoint of the glyph as a hex address escaped with \u or \U.
+    #  up to 0xFFFF are encoded like \uE6E8     4 digits
+    #  above 0xFFFF are encoded like \U0001F5E9  8 digits
+    
+    # ????? seems those are EXTRA to latin set , ie can print "234"
+    glyphs: [°,•,µ, A, B, C, "1", "|", "#" ,(, "%"]
+    
+    
+   
+    # add extra glyph (icons) to font being defined, to display text AND icons in same it.print()
+
+    # A list of font glyph configurations you’d like to include within this font, from other OpenType/TrueType files 
+    # (eg. icons from other font, but at the same size as the main font):
+    
+    # LIST, either [] or - - - 
+    extras:
+      - file: "fonts_files/icons/mdi/materialdesignicons-webfont.ttf"
+    
+        glyphs: [
+        #"\U0001F5E9", # abacus
+        "\U000F07A1", # gopro
+        󰆚, # cow
+        ]
+       
+  - file: 'fonts_files/Arimo-Regular.ttf'
+    id: arimo96
+    size: 96
+    glyphs: "AB"  # restrict to AB ?  or "A" "B" ??
+    
+   
+   # also Montserrat-Black
+
+
+  ###############
+  # LOCAL FONTS (stored locally)
+  ###############
+  # ie multipe files for all variations
+  
+  # there is a Lato_static dir 
+  # includes bold, ligth, italic, regular and combinations
+  
+  # esphome config will list glyph included, incl ©, ™ etc 
+ 
+  - file: 'fonts_files/Lato_static/Lato-ThinItalic.ttf'
+    id: lato
+    size: 14 # heigth in pixel. 20 for scalable, or 1st avaible for bitmap
+    bpp: 1  # bit depth for antialiasing
+    
+      
+  - file: 'fonts_files/Lato_static/Lato-ThinItalic.ttf'
+    id: lato_8
+    size: 8 # heigth in pixel. 20 for scalable, or 1st avaible for bitmap
+    bpp: 1  # bit depth for antialiasing
+    
+  - file: 'fonts_files/Lato_static/Lato-ThinItalic.ttf'
+    id: lato_10
+    size: 10 # heigth in pixel. 20 for scalable, or 1st avaible for bitmap
+    bpp: 1  # bit depth for antialiasing
+
+  ######################
+  # google fonts (DOWNLOADED)
+  ######################
+  # use this for quick test
+  
+    #INFO Downloading https://fonts.gstatic.com/s/courgette/v19/wEO_EBrAnc9BLjLQAUkFUQ.ttf
+    #INFO Downloading https://fonts.gstatic.com/s/roboto/v51/KFOMCnqEu92Fr1ME7kSn66aGLdTylUAMQXC89YmC2DPNWuYjammT.ttf
+    #INFO Downloading https://fonts.gstatic.com/s/inter/v20/UcCM3FwrK3iLTcvneQg7Ca725JhhKnNqk4j1ebLhAm8SrXTcB9xhjQ.ttf
+    #INFO Downloading https://github.com/IdreesInc/Monocraft/releases/download/v3.0/Monocraft.ttf
+    #INFO Downloading https://fonts.gstatic.com/s/materialsymbolsoutlined/v369/kJF1BvYX7BgnkSrUwT8OhrdQw4oELdPIeeII9v6oDMzByHX9rA6RzaxHMPdY43zj-jCxv3fzvRNU22ZXGJpEpjC_1v-p_4MrImHCIJIZrDCvHOem.ttf
+  
+  # You can also use the gfonts:// short form to use Google Fonts
+  # Each Google Font will be downloaded once and cached for future use. 
+  # This can also be used to download Material Symbols or Icons
+    
+  # https://fonts.google.com
+
+ 
+  # family, 
+  # weigth 
+  #    Can be either the text name or the integer value: default 400
+  #    thin: 100 extra-light: 200 light: 300 regular: 400 (default) medium: 500 semi-bold: 600 bold: 700 extra-bold: 800 black: 900
+  # italic (Optional, boolean): Whether the font should be italic.
+  
+  # size: Defaults to 20 for scalable fonts and the first available size for bitmap fonts
+  
+  # gfonts://family[@weight]  
+  - file: "gfonts://Courgette"
+    id: courgette
+    size: 20
+    #italic: false  # [italic] is an invalid option for [font]. Please check the indentation
+    
+  - file: "gfonts://Roboto@bold"
+    id: roboto
+    size: 24
+    #italic: true
+    
+  - file: "gfonts://Roboto"
+    id: roboto
+    size: 18
+    
+  - file: 
+      type: gfonts
+      family: Inter 
+      weight: 600  # 100 thin to 700 bold
+      italic: true
+    id: inter
+    size: 20
+    
+    
+   
+  ###############
+  # web font
+  ###############
+  # WEB Load a font from a URL directly on build.
+  # url (Required, string): The URL of the TrueType or bitmap font file.
+  
+  - file: "https://github.com/IdreesInc/Monocraft/releases/download/v3.0/Monocraft.ttf"
+    id: monocraft
+    size: 20
+ 
+################################
+# Icon
+################################
+
+
+  # NOTE; can also add icon to normal fonts to use both char and icon in same it.print
+  # see extra above
+
+
+  ###############
+  # use icon
+  ###############
+  
+  #it.print(0, 0, id(my_font_with_icons), COLOR_ON, TextAlign::CENTER, "Just\U000f05d4here. Already\U000F02D1this.", COLOR_OFF);
+
+  ####################
+  # FIND MDI ICON (eg get mdi:xxx , code, etc)
+  #####################
+  # 3 ways, 
+  #  Home assistant, 
+  #  Material Design Icons Picker browser extension,    PREFERED
+  #  library on the Pictogrammers website,
+  
+  # https://www.home-assistant.io/docs/frontend/icons/
+  
+  # OPTION1:
+  # The most common way you can find icons is by using the icon picker built right into Home Assistant. 
+  # Select the Icon field when customizing an entity and start typing. 
+  # The list will filter to icons that match your search criteria. 
+  # You can also scroll through all available icons when the field is empty.
+  
+  # OPTION2:  official Material Design Icons Picker browser extension
+  # The easiest way to browse and find icons outside of Home Assistant 
+  # is with the official Material Design Icons Picker browser extension
+  # https://github.com/Pictogrammers/Browser-Icon-Picker
+
+  #  HOW TO: run extension, search/select icon, click copy on botto:,  
+  #     get name (mdi:battery), codepoint F0079,    add to list as - "\U000F007A"
+  
+  #     can ALSO copy icon to clipboard , ie "copy desktop font icon" and paste in list - 󰁹
+  
+  # OPTION3: viewing the library on the Pictogrammers website,
+  # https://pictogrammers.com/library/mdi/
+  # The last way to browse through available icons is by viewing the library on the Pictogrammers website,
+  # Select an icon you’d like to use, then click “Home Assistant” TAB and copy icon: mdi:ip-network
+  #  top of screen: get code point, copy to clipboard, 
+  #  click "home assistant"; shows mdi eg: icon: mdi:abugida-devanagari
+  
+  
+  
+  ###### GOOGLE: Material Symbols 
+  ###### OR MDI
+ 
+  ###############
+  # GOOGLE: Material Symbols 
+  ###############
+  # can be gfonts or downloaded and stored locally
+  # three separate Material Symbols variable fonts: Outlined, Rounded, Sharp
+  
+  # same materialdesignicons-webfont.ttf can be used to define mutiple fonts id (size, glyph included etc ..)
+  
+  # download:  https://github.com/google/material-design-icons/tree/master/variablefont
+  # 3x3 = 9 files: outlined/rounded/sharp x .codepoint, .woff2, .ttf
+  #    eg: variablefont/MaterialSymbolsRounded[FILL,GRAD,opsz,wght].woff2  3Mb
+  #                     MaterialSymbolsSharp
+  
+  # NOTE: Material Icons is older OLD Material Icons is the classic set, but no longer updated.
+  #     Material Symbols is the current set, introduced in April 2022, built on variable font technology. variable fonts
+  
+  # The icons can be browsed in a more user-friendly way at https://fonts.google.com/icons. 
+  #     Use the popdown menu near top left to choose between the two sets; Material Symbols is the default.
+    
+  # AXIS (can be set when defining the font)
+  #   Optical Size (opsz) from 20 to 48 px. The default is 24.
+  #   Weight from 100 (Thin) to 700 (Bold). Regular is 400.
+  #   Grade from -50 to 200. The default is 0 (zero). -50 is suggested for reversed contrast (e.g. white icons on black background)
+  #   Fill from 0 to 100. The default is 0 (zero).
+     
+  - file: "gfonts://Material+Symbols+Outlined"
+    id: icons_50
+    size: 50
+    glyphs: ["\U0000e425"] # mdi-timer
+    
+  
+  - file: 'fonts_files/icons/google/MaterialSymbolsSharp[FILL,GRAD,opsz,wght].ttf' # 8mb
+    id: matsymsharp
+    
+    #glyphs: [°,•,µ, A, B, C, "1", "|", "#" ,(, "%"]
+    # config complains that the above 7 glyphs missing from .tff
+    #       ° (b'\\xb0') µ (b'\\xb5') • (b'\\u2022').
+    
+    glyphs: [
+    "\ue625", # sms
+    "\ue2a8", # laundry
+    ]
+    
+  
+  # material icon older
+  #- file: 'fonts_files/icons/google/MaterialIconsRound-Regular.otf'
+  #  id: maticoround
+  #  glyphs: [
+  #  "\ue1b3", # gps_fixed
+  #  "\ue1db", # storage
+  #  ]
+    
+    
+    
+  # material icons/symbols + outlined/filled, rounded, sharp, two tone 
+  - file:
+      type: gfonts
+      family: Material+Symbols+Outlined
+      weight: 400
+    id: matsym
+    
+    glyphs: [
+    "\uf233", # groups
+    "\ue815", # sentiment_very_satisfied
+    ]
+    
+    
+  #######################
+  # MDI: WEBFONT  material design webfont and desktop fonts
+  #######################
+  # The webfont is a quick way to integrate the icons into your application.
+  
+  # it.printf(100, 200, id(font_mdi_medium), TextAlign::CENTER, "\U000F0595");
+  
+  # downloaded and stored locally
+  # https://github.com/Templarian/MaterialDesign-Webfont/   4 files .ttf, .woff, .woff2, .eot
+  # Due to size, the webfont may harm app/web performance.
+ 
+  # ==> set size and list of glygh
+  #       see above to locate icon and get its codepoint
+  
+  # .woff works as well as .ttf, but does not seem to decrease flash used
+  
+  - file: 'fonts_files/icons/mdi/materialdesignicons-webfont.woff' # 
+    id: mdiweb
+    size: 20
+    glyphs: [
+    󰀆,   # F0006 account box
+    󰆚,   # F019A, cow
+    󰈺,   # F023A fish
+    󰥈,   # F0948 battery-bluetooth
+    ]
+    # could also add some text glyph as extra
+    
+    
+  - file: 'fonts_files/icons/mdi/materialdesignicons-webfont.ttf'
+    id: mdi_medium
+    size: 24
+    glyphs: [
+        "󰤮", # no-wifi
+        "󰤫", # low-wifi
+        "󰤟", # wifi-1
+        "󰤢", # wifi-2
+        "󰤥", # wifi-3
+        "󰤨", # wifi-4
+    ]
+    
+  - file: "fonts_files/icons/mdi/materialdesignicons-webfont.ttf" 
+    id: mdi_large
+    size: 48
+    glyphs: [
+        "󰛨", # lightbulb-on
+        "󰹏", # lightbulb-off
+    ]
+    
+    
+#  WTF. remove this does NOT decrease flash used
+#  - file: 'fonts/icons/mdi/MaterialDesignIconsDesktop.ttf' # 
+#    id: mdidesktop
+#    size: 20
+#    glyphs: [
+#    󰀆,   # F0006 account box
+#    󰆚, # F019A, cow
+#    󰈺,   # F023A fish
+#    󰥈, # F0948 battery-bluetooth
+#    ]
+    
+  # xiao example
+  # it.printf(100, 200, id(font_mdi_medium), TextAlign::CENTER, "\U000F0595");
+  
+  - file: 'fonts_files/icons/mdi/materialdesignicons-webfont.ttf'  #here is the directory to save ttf file
+    id: xiao_mdi_large
+    size: 200        # big size icon
+    glyphs: &mdi-weather-glyphs
+      - "\U000F0595" # weather cloudy
+      - "\U000F0592" # weather hail
+      
+  - file: 'fonts_files/icons/mdi/materialdesignicons-webfont.ttf'
+    id: xiao_mdi_medium   # small size icon
+    size: 40
+    
+    
+    
+    
+
+######################
+# color
+###################### 
+
+# https://esphome.io/components/display/index.html#color
+# % or intensity (0 to 255)
+
+# it.print(80, 0, id(roboto), id(color1), TextAlign::TOP_CENTER, "M5Stick Test");
+    
+color:
+  - id: my_light_red
+    red: 100%
+    green: 20%
+    blue: 25%
+    white: 0%
+    
+  - id: color1
+    red_int: 100
+    green_int: 51
+    blue_int: 64
+    white_int: 0
+    
+  - id: color2
+    hex: 223990  # default FFFFFF
+    
+  - id: ha_blue
+    hex: 51c0f2
+    

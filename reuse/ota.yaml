@@ -1,0 +1,120 @@
+    
+##### WTF
+# It seems I cannot disable ota, even by removing if from config file
+#   => partition has ota data partition and 2 app partition
+#   => web ui propose ota (via a filename)
+#  as if ota was configured somewhere else
+
+# force a partition.csv without ota is OK
+
+##### WTF
+
+# esphome run  --ota-platform {esphome,web_server}
+#  OTA platform to use for network uploads. Defaults to 'esphome' (native API) when configured
+#  because it uses challenge-response auth so the password is never sent in cleartext on the
+#  wire. Falls back to 'web_server' (HTTP Basic auth) when that is the only configured platform.
+
+###############
+# ota
+###############
+# https://esphome.io/components/ota/
+
+#Available platforms:
+
+#esphome: The default OTA method using ESPHome’s native protocol (used by the dashboard and CLI)
+#http_request: Pull firmware updates from a remote web server
+#web_server: Enable firmware uploads through the device’s web interface, or from the CLI via esphome upload/esphome run with --ota-platform web_server (see the Web Server OTA page)
+
+
+###########
+# TRIGGER 
+###########
+
+# on_begin, on_progress, on_end, on_error, on_state_change
+
+
+# CONDITION
+# ACTION
+# LAMBDA
+
+# In addition to OTA updates, ESPHome also supports a “safe mode” to help with recovery if/when updates don’t work as expected. 
+# This is automatically enabled by the ota component, but it may be disabled if desired. See Safe Mode for details.
+
+# OTA with 32MB flash requires 'enable_idf_experimental_features' to be set in the 'advanced' section of the esp32 configuration.
+
+ota:
+
+
+  ################
+  # platform: esphome
+  ################
+  # The default OTA method using ESPHome’s native protocol (used by the dashboard and CLI)
+  # ESPHome’s Over-The-Air (OTA) platform allows you to remotely install modified/updated firmware binaries 
+  #    onto your ESPHome devices over their network interface (Wi-Fi / Ethernet / Thread).
+  
+  # NOTE dashboard is not the web interface
+  
+  # https://esphome.io/components/ota/esphome/
+  
+  - platform: esphome
+    password: !secret ota_password
+    on_begin:
+      then:
+        #- switch.turn_off: ble_client_switch0  # defined in ble_client
+        #- switch.turn_off: ble_client_switch1
+        - logger.log: "OTA begin. need to suspend BLE connection for OTA update ???"
+    
+  ################
+  # platform: web server
+  ################
+  # https://esphome.io/components/ota/web_server/
+  # The Web Server OTA platform allows you to upload new firmware binaries to your ESPHome devices directly through the web interface.
+  # When enabled, an “OTA Update” section appears on the device’s web interface where you can select and upload a firmware file.
+  
+  # The ota option has been moved from the web_server component to its own OTA platform.
+  # To enable OTA updates through the web interface, use the new web_server OTA platform
+  
+  # Enable firmware uploads through the device’s web interface
+  - platform: web_server 
+  
+  ################
+  # platform: http request
+  ################
+  # https://esphome.io/components/ota/http_request/
+  # The OTA (Over The Air) via HTTP Request update component allows your devices to install updated firmware on their own. 
+  # you specify a URL from which the device will download the binary file (firmware)
+  # To trigger the update, an ESPHome action is used which initiates the download and installation of the new firmware.
+  
+  # Pull firmware updates from a remote web server
+  #- platform: http_request
+  
+  # https://esphome.io/components/ota/http_request/#ota-http_request-flash-action
+  
+  #then:
+  #  - ota.http_request.flash:
+  #      md5_url: http://example.com/firmware.md5
+  #      url: https://example.com/firmware.ota.bin
+
+###############
+# UPDATE  ( instead of Over-the-Air Updates, the device can retrieve an update and install it on its own)
+###############
+
+
+# https://esphome.io/components/update/
+# The update component allows your ESPHome devices to install updates from a remote source; 
+# instead of “pushing” an update to your device, the device can retrieve an update and install it on its own.
+
+#############
+# platform: http request
+#############
+  
+  
+#update:
+#  - platform: http_request
+#    name: Firmware Update
+#    source: http://example.com/manifest.json
+
+
+# other platform
+# ESP32 Hosted Co-processor Update
+

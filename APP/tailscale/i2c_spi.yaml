@@ -1,0 +1,22 @@
+      
+###############
+# spi
+###############
+# for TFT
+# see TFT_MOSI	TFT_CLK
+spi:
+  id: display_spi
+  clk_pin: GPIO40
+  mosi_pin: GPIO39
+  
+  
+i2c:
+  id: i2c_bus_a
+  sda: GPIO47
+  scl: GPIO48
+  frequency: 100kHz
+  scan: true
+  
+  
+#[11:00:59.341][C][i2c:119]: Found device at address 0x68  0x68	BMI270 IMU
+#[11:00:59.342][C][i2c:119]: Found device at address 0x6E  0x6E	M5PM1 power-management IC

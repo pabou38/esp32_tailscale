@@ -1,0 +1,280 @@
+
+#################
+# Event Component
+#################
+# ESPHome supports the creation of event entities in Home Assistant. 
+# These entities allow for the triggering of custom events within the Home Assistant ecosystem 
+
+# AKA user defined event, AKA custom event
+
+# https://esphome.io/components/event/
+# https://esphome.io/components/event/template/
+# just template and uart 
+
+# In Home Assistant, ESPHome event entities fire stateless, unidirectional events rather than holding a continuous state value
+
+#How ESPHome Events Work
+
+#• Stateless Entities: Unlike sensors that keep a numerical or boolean value, 
+#  ESPHome event components fire discrete occurrences (such as a button click, doorbell ring, or motion pulse).
+#• State Updates: When an event fires, the entity state updates to a timestamp string of the event occurrence.
+#• Event Data: Specific details (like click types or button names) are passed via attributes such as event_type.
+
+
+
+# Events in ESPHome are designed to trigger an action in Home Assistant, and have a unidirectional flow  from ESPHome to Home Assistant
+
+# An event entity is represented as a stateless entity associated with a device that has a pre-defined set of event types 
+#  which can be triggered in Home Assistant via automations.
+
+# Each event in ESPHome needs to be configured with a list of event types it can trigger and an optional device class.
+
+# NOTE create one line in web UI but does not seems to be anything to do with it
+
+# NOTE: different from events on event bus. 
+# If you just want to trigger an event on the Home Assistant event bus, you should use a Home Assistant event instead.
+
+
+
+##############
+# ACTION. esphome action to trigger custom event
+##############
+# https://esphome.io/components/event/#event-trigger-action
+
+# This action allows for the triggering of an event from within an automation.
+# see ha_automation for button to test/trigger custom events
+
+#- event.trigger:
+#    id: esphome_custom_event
+#    event_type: "esp_event1"  # ==> one of the predefined event_types
+
+#// Within lambda, trigger the event.
+#id(esphome_custom_event).trigger("esp_event1");
+
+# https://esphome.io/components/event/#lambda-calls
+#// Check if an event has been triggered
+#    if (id(my_event).has_event()) {
+#      auto event_type = id(my_event).get_last_event_type();
+#      // Compare with string literal using ==
+#      if (event_type == "custom_event") {
+#        ESP_LOGD("main", "Custom event was triggered"); }
+
+
+event:
+  - platform: template
+    name: Esphome custom Event
+    id: esphome_custom_event
+    
+    # A list of custom event identifiers that this template event is capable of triggering. 
+    # These identifiers can be used in Home Assistant automations or ESPHome scripts to perform actions when the event occurs.
+    # event_trigger:  used as event_type
+    
+    event_types: 
+      - "esp_event1"
+      - "esp_event2"
+
+    # Optional variables:
+    icon: "mdi:motion-sensor"
+    
+    # https://www.home-assistant.io/integrations/event/#device-class
+    # The following device classes are supported by event entities:
+    # none doorbell, button, motion for event
+    device_class: "button"   
+    
+    # An (LOCAL ESPHOME) automation to perform when an event is triggered
+    # This automation will be triggered when an event of the specified types is triggered . specified means configured I guess
+    
+    # an HOME ASSISTANT automation can also be triggered when this custom event is received. see HA side
+
+    
+    on_event:
+      then:
+        # executed when yaml  does - event.trigger:  with param id: esphome_cells_custom_event and event_type: "cells_balanced"
+        # id(cells_custom_event).trigger("cells_unbalanced");
+        
+        #- logger.log: "esphome event triggered, ie 'created' in homeassistant. this was done somewhere else in esphome (eg button pressed)"
+        - lambda: |-
+            // 
+            // In Lambdas you can get the event type from the trigger with event_type.
+            ESP_LOGD("event", "esphome on_event: %s triggered (ie created in HA) from somewhere in yaml.", event_type.c_str());
+           
+            
+        #11:27:08.880][D][event:025]: 'Esphome custom Event' Triggered event 'custom_event2'
+        #[11:27:08.890][D][main:269]: esphome event triggered, ie 'created' in homeassistant. this was done somewhere else in esphome (eg button pressed)
+        #[11:27:08.899][D][event:064]: esphome event: custom_event2 triggered, ie created in homeassistant.
+            
+            
+button:  
+  - platform: template 
+    name: "ESP event1"
+    id: test_button1
+    icon: "mdi:emoticon-outline"
+    
+    on_press:
+      - logger.log: "button1: send ESPhome custom event . event_1"
+      
+      
+      ################
+      # trigger custom event, ie create it in home assistant
+      ################
+      # id(my_event).trigger("custom_event")
+      
+      - event.trigger: 
+         id: esphome_custom_event  # must be defined in event:
+         event_type: "esp_event1"  # one of the possible events 
+         
+        #[11:27:08.871][D][main:099]: button1: send ESPhome custom event
+        
+        #[11:27:08.880][D][event:025]: 'Esphome custom Event' Triggered event 'custom_event2'
+        #[11:27:08.890][D][main:269]: esphome event triggered, ie 'created' in homeassistant. this was done somewhere else in esphome (eg button pressed)
+        #[11:27:08.899][D][event:064]: esphome event: custom_event2 triggered, ie created in homeassistant.
+         
+ 
+
+###############
+# creates an HA entity of domain EVENT
+###############
+# HA's device screen has a TILE "EVENTS" 
+
+# creates a HA ENTITY of DOMAIN event
+#     event.overkill_bms_f_esphome_cells_event   
+#     overkill_bms_f: name of esphome, esphome_cells_event: id of esphome event
+
+
+# state of HA entity is timestamp
+
+# attribute: 
+#event_types: cells_unbalanced, cells_balanced
+#event_type: cells_balanced
+##device_class: button
+#icon: mdi:battery-charging-low
+#friendly_name: overkill-bms-f Esphome cells event
+
+
+
+
+###############
+# HA triggers. How to Use ESPHome Events in Automations
+# esphome.cells_event
+# 2 ways: state change and event.received
+###############
+
+#############
+#Option 1: State-Based Trigger (Recommended for Repeat Events)
+#############
+#To ensure Home Assistant catches every consecutive event (even if the event_type value is the same as the previous one), 
+# trigger on state changes and filter the event_type in the condition block:
+
+# use an "open" State trigger, i.e. one without a defined "to" value. 
+#  Then filter based on the event type attribute value in the Conditions block.
+
+#trigger:
+#  - platform: state   OR - trigger: state
+#    entity_id: event.my_esphome_device
+#    not_to:
+#      - unknown
+#      - unavailable
+
+#conditions:
+#  - "{{ trigger.to_state.attributes.event_type == 'press' }}"
+#  - condition: template
+#    value_template: "{{ trigger.to_state.attributes.event_type == 'press' }}"
+
+# BETTER
+# FIRST WAY can trigger on STATE change for this entity in HA automation
+# automation UI knows the only attribute is: event type and all possible values (ie all the event_types:)
+
+
+#triggers:
+#  - trigger: state
+#    entity_id:
+#      - event.overkill_bms_f_esphome_cells_event
+#    attribute: event_type
+#    to:
+#      - cells_unbalanced
+
+
+
+###############
+#  Option 2: Event Platform Trigger
+###############
+
+#You can listen directly to ESPHome event streams or platform actions in your automations by specifying 
+# the event details under your trigger configuration
+
+# • Add a trigger and select Event (or use the on_event trigger pattern inside ESPHome YAML).
+# • Set your event filters to match the specific action (e.g., esphome.button_pressed or custom template events defined via event.template)
+
+# HA GUI , trigger , search for event, select esphome.cells_event (ie the name of the esphome custom event) 
+
+
+
+# SECOND WAY event.received
+# https://www.home-assistant.io/triggers/event.received/
+# The Event received trigger runs an automation when a physical event entity 
+#  — such as a doorbell, a remote control button, or a motion sensor — detects a specific type of event
+
+#trigger: event.received
+#target:
+#  entity_id: event.gabion_overkill_bms_f_esphome_cells_event
+#options:
+#  event_type:
+#    - cells_balanced
+
+
+
+######################
+# DEBUG: listen to event with dev tool -> event
+######################
+# listen to *  (or state_changed)
+
+# NOTE: the same state_change event seems to be used as trigger for both ways above
+
+#event_type: state_changed
+#data:
+#  entity_id: event.overkill_bms_f_esphome_cells_event
+#  old_state:
+#    entity_id: event.overkill_bms_f_esphome_cells_event
+#    state: "2026-10-21T06:29:05.899+00:00"
+#    attributes:
+#      event_types:
+#        - cells_unbalanced
+#        - cells_balanced
+#      event_type: cells_balanced
+#      device_class: button
+#      icon: mdi:battery-charging-low
+#      friendly_name: overkill-bms-f Esphome cells event
+#    last_changed: "2026-10-21T06:29:05.900024+00:00"
+#    last_reported: "2026-10-21T06:29:05.900024+00:00"
+#    last_updated: "2026-10-21T06:29:05.900024+00:00"
+#    context:
+#      id: 01M5EJCBQCS6TPCJP7034YXB6W
+#      parent_id: null
+#      user_id: null
+#  new_state:
+#    entity_id: event.overkill_bms_f_esphome_cells_event
+#    state: "2026-10-21T06:29:35.887+00:00"
+#    attributes:
+#      event_types:
+#        - cells_unbalanced
+#        - cells_balanced
+#      event_type: cells_unbalanced
+#      device_class: button
+#      icon: mdi:battery-charging-low
+#      friendly_name: overkill-bms-f Esphome cells event
+#    last_changed: "2026-10-21T06:29:35.888035+00:00"
+#    last_reported: "2026-10-21T06:29:35.888035+00:00"
+#    last_updated: "2026-10-21T06:29:35.888035+00:00"
+#    context:
+#      id: 01M5EJD90GPD0AXCG66AQYA39Z
+#      parent_id: null
+#      user_id: null
+#origin: LOCAL
+#time_fired: "2026-10-21T06:29:35.888035+00:00"
+#context:
+#  id: 01M5EJD90GPD0AXCG66AQYA39Z
+#  parent_id: null
+#  user_id: null
+
+
+

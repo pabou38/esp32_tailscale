@@ -1,0 +1,407 @@
+        
+###################
+# home assistant sensors, import state from HA
+###################
+
+# text sensor
+# sensor
+# binary sensor
+# number
+# switch
+
+#######################################################################################################################
+
+
+##############
+# text sensor
+############## 
+# use ANY text (state, attributes) from an HA entity
+
+
+# https://esphome.io/components/text_sensor/index.html
+# Text sensors are a lot like normal sensors. But where the “normal” sensors only represent sensors that output numbers, this component can represent any text.
+# on_value, on_raw_value
+
+# The homeassistant text sensor platform allows you to create a sensors that import states from your Home Assistant instance using the native API.
+
+# HOME Assistant
+# version shows in Diagnostics tile, need to add to dashboard
+# template shows in sensor tile
+
+# Text sensors are a lot like normal sensors. But where the “normal” sensors only represent sensors that output numbers, this component can represent any text.
+# AUTOMATION: on_value, on_raw_value
+# CONDITION: text_sensor.state    on if condition or use in lambda
+# LAMBDA: 
+#    id(sensor_id).state  Retrieve the current value of the sensor as an std::string object.
+#    publish_state(): Manually cause the sensor to push out a value.
+
+# filter: upper, lower, prefix, suffix, substitute, map, lambda
+
+# use input_text helper to test
+
+# https://esphome.io/components/text_sensor/homeassistant
+# The homeassistant text sensor platform allows you to create sensors that import states from your Home Assistant instance using the native API.
+
+# Although you might not plan to export states from the node and you do not need an entity of the node in Home Assistant, 
+# this component still requires you to register the node under Home Assistant.
+
+text_sensor:
+
+  - platform: homeassistant 
+    id: ha_text  
+    
+    internal: true # Internal components will not be exposed to the frontend (like Home Assistant). Only specifying an id without a name will implicitly set this to true.
+    # Only specifying an id without a name will implicitly set this to true.
+    #name: "ha text sensor" # no name to make it internal 
+    # The sensors implemented by this component are by default internal
+    
+    # The entity ID to import from Home Assistant.
+    entity_id: input_text.test_pad_text_helper 
+    
+    # The name of the state attribute to import from the specified entity. 
+    # The entity state is used when this option is omitted.
+    # if using attribute:state for a text helper, will NOT trigger
+    #attribute: xxx
+    
+    icon: "mdi:ip-network"  
+    
+    # https://esphome.io/components/text_sensor/#text-sensor-filters
+    filters: 
+      - prepend: "HA_"
+      
+      - lambda: |-
+          // result of the lambda is used as the output (use return ).
+          if (x == "Hello") {
+            return x + "bar";
+          } else {
+           return x + "foo";
+          }
+          
+          // retrieve with x
+            ESP_LOGD("ha text sensor", "HA text sensor was updated: %s", x.c_str());
+            // retreive with .state
+            std::string val = id(ha_text_sensor).state;
+            ESP_LOGD("ha text sensor", "Value of my sensor: %s", val.c_str());
+            
+            if (id(ha_text_sensor).state == "Hello") {
+               ESP_LOGD("ha text sensor", "Hello you");
+            }
+       
+       
+    # An automation to perform when a new value is published
+    # https://esphome.io/components/text_sensor/#text-sensor-automation
+    on_value:
+      then:
+        - lambda: |-
+            // retrieve with x
+            ESP_LOGD("ha text sensor", " HA text sensor was updated from HA front end: %s", x.c_str());
+            
+            // retrieve with .state
+            std::string val = id(ha_text).state;
+            ESP_LOGD("ha text sensor", "Value: %s", val.c_str());
+            
+            if (id(ha_text).state == "Hello") {
+               ESP_LOGD("ha text sensor", "Hello you"); }
+               
+            // from sowewhere in lambda, can Manually cause the sensor to push out a value. 
+            // not that relevant for home assistant, because the value is commin from HA    
+            //id(ha_sensor).publish_state(42.0);
+
+            
+            
+    # text_sensor.state Condition
+    
+#[09:46:17.987][D][homeassistant.text_sensor:016]: 'input_text.test_pad_text_helper': Got state 'ffffff'
+#[09:46:17.992][D][text_sensor:097]: 'ha_text': Sending state 'HA_fffffffoo'
+
+#[09:46:18.001][D][ha text sensor:281]:  HA text sensor was updated from HA front end: HA_fffffffoo
+# 09:46:18.005][D][ha text sensor:285]: Value: HA_fffffffoo
+  
+
+#######################################################################################################################
+
+
+############
+# sensor
+#############
+
+# https://esphome.io/components/sensor/index.html
+# The homeassistant sensor platform allows you to create sensors that import states from your Home Assistant instance using the native API.
+
+# AUTOMATION: on_value, on_value_range, on_raw_value
+# CONDITIONS: sensor.in_range, 
+# LAMBDA: id(my_sensor).publish_state(42.0); id(my_sensor).state);
+# FILTERS: offset, multiply, calibrate linear, filter out, median, quantile, sliding_window_moving_average, exponential_moving_average, 
+#   - throttle, throttle_average, heartbeat, debounce, timeout, delta, clamp, round
+
+
+# https://esphome.io/components/sensor/homeassistant
+# The homeassistant sensor platform allows you to create sensors that import states from your Home Assistant instance using the native API.
+
+# This component is only for numeral states
+# The sensors implemented by this component are by default internal, to avoid exporting them back to Home Assistant. 
+# Should you still want to do that (eg. because you use ESPHome’s very efficient filters on them) you need to specificall
+
+sensor:
+
+  - platform: homeassistant
+    #name: "${friendly_name} ha sensor"
+    # The sensors implemented by this component are by default internal
+    entity_id: input_number.test_pad_number_helper # set in HA. entity id does not change after renaming helper in HA (GOOD)
+    id: ha_sensor
+  
+    
+    unit_of_measurement: "Volt"
+    device_class: "voltage" #  It influences how the entity is represented in the dashboard. https://www.home-assistant.io/integrations/sensor/#device-class
+    state_class: "measurement" # not a historical aggregation https://developers.home-assistant.io/docs/core/entity/sensor/#available-state-classes
+    
+    
+    # Entity state attributes can also be imported:
+    # attribute: current_temperature
+    
+    #https://esphome.io/components/sensor/#sensor-filters
+    filters:
+      - multiply: !lambda return 1.2;
+      
+    
+    # This automation will be triggered when a new value that has passed through all filters is published. 
+    # In Lambdas you can get the value from the trigger with x.
+    # https://esphome.io/components/sensor/#sensor-automation
+    #  - light.turn_on: red: !lambda "return x/255;"
+    
+    
+    on_value:
+      then:
+        - lambda: |-
+            // retrieve with x
+            ESP_LOGD("ha sensor", " HA sensor was updated from HA front end: %0.1f", x);
+            // retrieve with .state
+            // if no float error: 'val' was not declared in this scope, detected at compile (not config)
+            float val = id(ha_sensor).state;
+            ESP_LOGD("ha sensor", "Value: %0.1f", val);
+            
+            
+             // passed as float  x = id(delta).state
+          ESP_LOGD("ha sensor on_value", "HA sensor was updated (possibly boot) %0.4f %0.4f", x, id(delta).state);  // can be triggered at boot
+          
+          // store value from HA (delta) in ESP global float (max_delta)
+          // cannot use id(max_delta).state. it is a float
+          // delta is a sensor. use id(delta).state
+          // use id().state for HA sensor  and id() for ESP ???
+          
+          ESP_LOGD("ha sensor on_value", "max delta global before update %.4f", id(max_delta));
+          ESP_LOGD("ha sensor on_value", "value from HA %0.4f", id(delta).state);
+          
+          id(max_delta)= x/1000; // slider in mv
+          
+          ESP_LOGD("ha sensor on_value", "max delta global after update %.4f", id(max_delta));  // 62   0.0620
+          ESP_LOGD("ha sensor on_value", "value from HA %0.4f", id(delta).state);          
+   
+          //  another way
+          char buf[256];
+          sprintf(buf, "max delta cell updated from HA: %.1f", id(delta).state);
+          ESP_LOGD("HA sensor", "%s", buf);
+            
+            
+            
+            
+            
+    #on_value_range:
+    
+    #sensor.in_range Condition 
+    
+ 
+#[09:19:30.943][D][homeassistant.sensor:023]: 'input_number.test_pad_number_helper': Got state 46.00
+#[09:19:30.951][D][sensor:135]: 'proxy-chargeur ha sensor': Sending state 55.20000  with 1 decimals of accuracy
+
+#[09:19:30.957][D][ha sensor:337]:  HA sensor was updated from HA front end: 55.2
+#[09:19:30.963][D][ha sensor:341]: Value: 55.2
+
+
+
+#######################################################################################################################
+
+
+##################
+# binary sensor
+##################  
+    
+# https://esphome.io/components/binary_sensor/homeassistant
+# The homeassistant binary sensor platform allows you to create binary sensors that import states from your Home Assistant instance using the native API.
+#  this component still requires you to register the node under Home Assistant. See: Connecting your device to Home Assistant.
+     
+    
+binary_sensor:
+  
+  - platform: homeassistant
+  
+    entity_id: input_boolean.test_pad_toggle_helper # The entity ID to import from Home Assistant.
+    
+    # binanry can be entity state itself, or attribute of an Entity
+    # entity_id: media_player.mega_speaker , attribute: is_volume_muted
+    
+    id: ha_binary
+    # no name to make it internal
+    device_class: door # https://www.home-assistant.io/integrations/binary_sensor/#device-class
+    icon: mdi:door # for web ui only if internal ? does not even appear on web ui ??
+    
+    
+    #https://esphome.io/components/binary_sensor/#binary-sensor-filters
+    filters:
+      - invert:
+    
+
+    # https://esphome.io/components/binary_sensor/#binary-sensor-automation    
+    
+    on_press: # set to ON
+      then:
+        - logger.log: "HA binary sensor pressed"
+          
+        - logger.log:
+           format: "HA binary sensor pressed %d"
+           args: [ 'id(ha_binary).state' ]     
+           # cannot use x
+             
+          
+    on_release:  # set to OFF
+      then:
+        - logger.log: "HA binary sensor released"
+          
+        - logger.log:
+            format: "HA binary sensor released %d"
+            args: [ 'id(ha_binary).state' ]
+          
+    # triggered when a new state is received (and thus combines on_press and on_release into one trigger). 
+    # The new state will be given as the variable x as a boolean      
+    on_state: 
+      then:
+        - logger.log: "HA binary sensor on_state triggered"
+         # x=1 for ON
+        - lambda: |-
+             // x = id().state
+             ESP_LOGD("ha bin sensor on_state",  "HA bin sensor (send_pushover): %d", x);
+             
+        - logger.log:
+            format: "HA bin sensor on_state %d"
+            args: [ 'id(ha_binary).state' ]
+            
+            
+    # binary_sensor.is_on / binary_sensor.is_off Condition
+    
+    
+#[09:33:47.218][D][homeassistant.binary_sensor:025]: 'input_boolean.test_pad_toggle_helper': Got state ON
+
+# filter invert messing around
+#[09:33:47.221][D][main:522]: HA binary sensor released
+#[09:33:47.226][D][main:525]: HA binary sensor released 0
+
+#[09:33:47.232][D][main:531]: HA binary sensor on_state triggered
+#[09:33:47.237][D][ha bin sensor on_state:407]: HA bin sensor : 0
+#[09:33:47.243][D][main:410]: HA bin sensor on_state 0
+
+#[09:33:47.249][D][binary_sensor:047]: 'ha_binary': OFF
+            
+            
+
+#######################################################################################################################
+
+
+#########################
+# number
+#########################
+# https://esphome.io/components/number/homeassistant
+# The homeassistant number platform allows you to create a number that is synchronized with Home Assistant. 
+# Min, Max and Step are not configurable for this platform because they are taken from the Home Assistant entity.
+
+# ACTION: number.set
+# You can also set the number for the Home Assistant number from elsewhere in your YAML file with the number.set Action.
+  
+#  import input_number, counter
+
+number:  
+  
+  - platform: homeassistant
+    id: ha_number 
+    #name: "my ha number"
+    
+    # does not seem to work for homeassistant
+    # https://pictogrammers.com/library/mdi/
+    icon: mdi:sun-angle-outline
+    device_class: irradiance
+      
+    # The Home Assistant entity ID of the number to synchronize with.  
+    
+    # NOTE: also used by homeassistant sensor above, so both the ha sensor and the ha number will be updated
+    entity_id: input_number.test_pad_number_helper # entity if in HA
+    # cannot use attribute ??
+
+    on_value:
+    
+      # moving slider on homeassistant trigger with x = state = new value
+    
+      - logger.log: "number homeassistant. onvalue is triggered"
+      - lambda: |-
+          // x: 75.0, state: 75.0
+          ESP_LOGD("homeassistant number. onvalue. lambda", "x: %0.1f, state: %0.1f", x, id(ha_number).state);
+   
+   
+  - platform: homeassistant
+    id: ha_counter 
+
+    icon: mdi:weather-sunny
+    device_class: irradiance
+      
+    entity_id: counter.test_pad_counter_helper # entity if in HA
+
+    on_value:
+    
+      # moving slider on homeassistant trigger with x = state = new value
+    
+      - logger.log: "number homeassistant. onvalue is triggered"
+      - lambda: |-
+          // 
+          ESP_LOGD("homeassistant counter. onvalue. lambda", "x: %0.1f, state: %0.1f", x, id(ha_counter).state);
+      
+         
+#[09:19:30.971][D][homeassistant.number:022]: 'input_number.test_pad_number_helper': Got state 46.0
+#[09:19:30.976][D][number:034]: 'ha_number': Sending state 46.000000
+
+#[09:19:30.982][D][main:260]: number homeassistant. onvalue is triggered
+#[09:19:30.987][D][homeassistant number. onvalue. lambda:454]: x: 46.0, state: 46.0
+
+
+
+#######################################################################################################################
+
+####################
+# switch
+####################
+switch:
+
+  # create Switch that import states and allow control via your Home Assistant instance using the native API.
+  # https://esphome.io/components/switch/homeassistant 
+  
+  # The following entity domains from Home Assistant are supported by this platform.
+
+        #automation
+        #fan
+        #humidifier
+        #input_boolean
+        #light
+        #remote
+        #siren
+        #switch
+    
+  - platform: homeassistant
+    id: siren_switch_from_ha
+    entity_id: siren.siren_fromha_switch  # required
+    # entity  domains from Home Assistant automation fan, humidifier, input_boolean, light, remote, siren, switch
+    
+    icon: "mdi:restart"
+    inverted: false
+    
+    # triggers
+    on_turn_on:
+      - logger.log: "homeassistant switch siren turn on!"
+    on_turn_off:
+      - logger.log: "homeassistant switch siren turn off!"  

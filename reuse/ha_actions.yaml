@@ -1,0 +1,368 @@
+
+#############################
+# native API ACTION 
+#############################
+
+# ie event/action   NOTE: both are api: ACTION
+
+
+# WARNING: Before using any of the actions below, you’ll need to tell Home Assistant to allow your device to perform actions.
+#https://esphome.io/components/api/#actions
+# in ESPHome integration
+# overkill-bms-f                       cog ...    
+#  bms . gabion . 30 enitities         pen ...
+# COG
+# Allow the device to perform Home Assistant actions.
+# When enabled, ESPHome devices can perform Home Assistant actions or send events. Only enable this if you trust the device.
+
+
+
+#############################################################################################################
+
+  
+#################
+# HA native API EVENT    ACTION, ie homeassistant.event 
+##################
+# https://esphome.io/components/api/#homeassistant-event-action
+
+# you can create events in the Home Assistant event bus straight from ESPHome Automations
+
+########################
+# trigger from ESPhome
+########################
+
+#  homeassistant.event:
+#    event: esphome.button_pressed    # event type. must begin with esphome. WARNING: not known to HA
+#    data:                            # event data (for filtering on HA) Optional static data to pass along with the event.
+#      message: Button was pressed
+
+# CAN ALSO USE data_template: and variables: for NON STATIC 
+
+
+# lambda: ???? does not work
+# esphome::api::CustomAPIDevice capi;
+#capi.fire_homeassistant_event("esphome.touch1_event", {{"channel", ch}, {"data", onoff}});
+
+
+#################
+# HA side
+#################
+
+# https://www.home-assistant.io/docs/configuration/events/   ALL events
+
+# https://www.home-assistant.io/docs/automation/trigger    ALL TRIGGERS
+
+# https://youtu.be/nDHh1OjyuMA event junkie
+
+
+# Manual event received TRIGGER
+# https://www.home-assistant.io/triggers/event/   
+# in HA GUI, search event, select manual event received, and enter event_type
+
+# NOTE yaml trigger is called "event"
+# NOTE: When "manual event received" , enter event_type  WARNING: NOT KNOWN TO HA
+
+#    can also filter on event data see below
+
+
+#triggers:
+#  - trigger: event
+#    event_type: esphome.cells_status   ==>is known to GUI
+
+
+# ie the name if the homeassistant event defined in esphome yaml
+#- homeassistant.event:
+#     event: esphome.cells_status   ===> event type in HA automation
+#     data:
+#       status: cells_unbalanced    ===> this can be used on HA side to filter event
+
+# In YAML, you can use one event type or a list of event types.
+
+# The Manual event received trigger fires an automation when a named event is emitted on the Home Assistant event bus
+# Use it when an integration, a script, or an API call fires an internal event and you want 
+#  to match the event type, event data, or the user who triggered it.
+
+# This trigger listens for events on the Home Assistant event bus. It does not watch an entity state.
+
+# In YAML, you can use one event type or a list of event types. 
+
+##############
+# filter on event data
+##############
+# CAN ALSO filter on Event data , ie Optional event data that must match before the trigger fires.
+#   event data:
+#      status: cells_unbalanced
+
+# can create multiple trigger on same event_type and different event_data
+
+
+# NOTE: not the same as 
+# https://www.home-assistant.io/triggers/event.received/
+# The Event received trigger runs an automation when a physical event entity — such as a doorbell, a remote control button, or a motion sensor — detects a specific type of event.
+
+
+##############
+# dev Tool
+##############
+
+# to see the event in HA
+# Go to Developer Tools → Events and listen to all event (*)
+
+#event_type: esphome.bms_status
+#data:
+#  device_id: 7bbab470f98e63c44d022da691ae5353
+#  status: cells_unbalanced
+#origin: LOCAL
+#time_fired: '2026-11-02T08:28:27.155680+00:00'
+#context:
+#  id: 01M6DNZH4KDWBF4RYK9S3ZFZNA
+#  parent_id: null
+#  user_id: null
+
+##############
+# trigger variable
+##############
+# trigger.platform is event
+# https://www.home-assistant.io/docs/automation/trigger/#trigger-variables
+# https://www.home-assistant.io/docs/automation/trigger-data/#trigger-properties
+# access {{trigger}} in ACTIONS
+
+# {{trigger.event}}
+# <Event esphome.bms_status[L]: device_id=279a35d6cba8df7f1d8988d1bc2e5de3, status=cells_unbalanced>
+# NOT SURE HOW TO ACCESS status from HA AUTOMATION ACTION. TBD
+# anyway, can filter on event data
+
+button:       
+   
+  - platform: template 
+    name: "ha.event"
+    id: test_button3
+    icon: "mdi:emoticon-outline"
+    
+    on_press:
+    
+      - logger.log: "button3: send homeassistant.event"
+            
+      # list of ACTIONS
+    
+      #######################
+      # native API HA event
+      #######################
+      # https://esphome.io/components/api/#homeassistant-event-action
+      
+      # no HA [W][api:458]: Home Assistant event 'esphome.cell_status' dropped; no client connected
+
+      
+      - homeassistant.event:
+          event: esphome.ha_event1 # must begin with esphome. this is the EVENT TYPE on HA
+          
+          # data (Optional, mapping): Optional static data to pass along with the event. 
+          # can be used in HA automation to filter. event_data:
+          data: # static
+            message: "do_it"   # use "" if : in text
+            
+      - delay: 5sec 
+         
+      # can also use data_template and variable. This is evaluated on the Home Assistant side with Home Assistant’s templating
+      
+      - homeassistant.event:
+          event: esphome.ha_event1 # must begin with esphome.
+          
+          # data_template (Optional, mapping): Optional template data to pass along with the event. 
+          #   This is evaluated on the Home Assistant side with Home Assistant’s templating engine.
+          data_template: 
+            message: do_it {{var1}}
+        
+          # variables (Optional, mapping): Optional variables that **CAN** be used in the data_template. 
+          # A value tagged with !lambda is a lambda evaluated on the device before sending the request; 
+          # any other value is sent as a static string.          
+          variables: 
+            var1: !lambda 'return(42);'
+            var2: !lambda |- 
+              // return id(my_sensor).state;
+              return (1=1);
+ 
+
+
+##########################################################################################################################################
+  
+#################
+# HA native api action
+##################
+# https://esphome.io/components/api/#homeassistant-action-action
+
+# you can perform Home Assistant actions straight from ESPHome Automations. 
+# eg action: persistent_notification.create
+
+# Actions in automations and scripts
+# https://www.home-assistant.io/docs/scripts/perform-actions/
+      
+  - platform: template 
+    name: "ha.action"
+    id: test_button4
+    icon: "mdi:emoticon-outline"
+    
+    on_press:
+    
+      - logger.log: "button4: do homeassistant.action"
+                              
+            
+        ############
+        # persistent_notification.create
+        ############
+              
+        # https://www.home-assistant.io/integrations/persistent_notification/
+        # The persistent_notification.create action takes in message, title, and notification_id.
+        # If you want to show some runtime information, you have to use templates.
+        
+        
+        ###################
+        # notify.persistent_notification
+        ###################
+        
+        # Persistent notifications can also be used as a pre-configured notifier for the Notify integration
+        # https://www.home-assistant.io/integrations/persistent_notification/#use-as-a-notifier
+        # This lets you use it with features that require a notifier, such as notify action groups or the Alert integration
+
+        # action: notify.persistent_notification
+        # data:
+        #   title: "Reminder"
+        #   message: "Check the laundry."
+
+      - homeassistant.action:   
+
+          # (Required, string, templatable): The Home Assistant Action to perform.      
+          action: persistent_notification.create  
+          action: notify.smtp_gmail 
+          
+          
+          # https://esphome.io/components/api/#configuration-variables-2
+          
+          # use EITHER data (Optional, mapping): Optional static data to perform the action with.
+          data:
+            title: "ESPhome executing homeassistant.action"            
+            message: "persistent_notification.create"
+            
+          # OR data_template (Optional, mapping): Optional template data to perform the action with. 
+          
+          # NOTE: can use both ???
+          
+          # CAN USE HA ENTITY in data_template, eg {{states('sun.sun')}.  in dev tool {{states('sun.sun')}} above_horizon
+          # can use variable in data_template          
+          # WARNING: message: {{title_v}}  {{message_v}     fail to compile if starts with {{ ?? . use "" ??
+          data_template: 
+            title: sun is  {{states('sun.sun')}} {{var1}} {{var2}}  cell max is {{var3}} sun {{var4}} 
+            message: use both HA templating and local lambda ie variables {{var2}} 
+            
+            
+          # CAN USE Esphome entity in !lambda 
+          # any other value is sent as a static string.
+          # CANNOT USE HA ENTITY in variable,  this is seen as just a string
+          variables: 
+            var1:     "this is 42"  
+            var2:     !lambda 'return(43);'        
+            var3: !lambda |- 
+               // local esphome entity
+               return (id(max_delta_cell_mv).state);
+               // return (id(test_button3).state);  //  error: 'class esphome::template_::TemplateButton' has no member named 'state'
+            var4: "{{states('sun.sun')}}" 
+
+            # sun is above_horizon this is 42 43 cell max is 100.000000 sun {{states('sun.sun')}}
+            # use both HA templating and local lambda ie variables 43 
+
+
+
+
+            data_template: 
+            #  WARNING: maybe this entity is not yet updated when action is ran 
+            #  state off = no problem
+            #title: BMS unbalanced status {{ states('binary_sensor.overkill_bms_f_unbalanced') }}  
+              title: ESPhome {{title_v}}
+            
+            #message: bms {{title_v}} {{text}} max {{max}} current {{current}}  {{message_v}
+            # wtf cannot start with {{ OR use "" ?
+              message: ==> {{message_v}} {{text}} max delta {{max}} mv current {{current}} mv
+                        
+            variables:           
+              title_v: !lambda return title_p;    // in this case, this was a script parameter
+              message_v: !lambda return message_p;
+              text: "Esphome pabou "            
+              max: !lambda |- 
+               // local esphome entity
+               return (int(id(max_delta_cell_mv).state));               
+              current: !lambda |- 
+               // local esphome entity
+               //  esphome is NA . HA sensor.overkill_bms_f_bms1_delta_cell_voltage is unknown
+               // WTF, if test mode, this variable has wrong data when included in email. give up this for now
+               return (int(id(bms1_delta_cell_voltage).state*1000));
+            
+
+            
+            
+          #### WTF: using capture response with persistent_notification.create  1: action not executed, 2: logged a failed
+          #  try action in dev tool and see if it returns something
+          
+          #capture_response: true
+          #on_success:
+          #  - logger.log: "HA action OK"
+          #on_error:
+          #  - logger.log: "HA action FAILED"
+          
+
+            
+          #############
+          # capture action response
+          #############
+          # https://esphome.io/components/api/#action-response-handling          
+       
+          # on_success , AND get json data back from HA
+          
+          # You can configure actions to receive and process responses from Home Assistant. 
+          # This enables bidirectional communication where ESPHome can not only call Home Assistant actions but also handle their responses.
+          
+          # To capture and process response data from actions, set capture_response: true.
+          # When enabled, on_success must be configured and 
+          # the response data is available as a JsonObjectConst variable named response.
+          # https://esphome.io/components/api/#capturing-response-data
+          
+       - homeassistant.action:
+      
+          action: weather.get_forecasts
+          data:
+            entity_id: weather.forecast_home
+            type: hourly
+          capture_response: true
+        
+        # try action in dev tool
+        # Response is:
+        
+        #weather.forecast_home:
+        #  forecast:
+        #    - condition: partlycloudy
+        #      datetime: "2026-10-29T09:00:00+00:00"
+        #      wind_bearing: 151.1
+        #      cloud_coverage: 75
+        #      uv_index: 1.5
+        #      temperature: 11.3
+        #      wind_speed: 4
+        #      precipitation: 0
+        #      humidity: 88
+        #    - condition: partlycloudy
+        #      datetime: "2026-10-29T10:00:00+00:00"
+        #      wind_bearing: 194.8
+        #      cloud_coverage: 57.8
+            
+            
+          on_success:
+            # the response data is available as a JsonObjectConst variable named response.
+            # 10:18:33 [I] [weather:101] next hour uv index: 1.5            
+            - lambda: |- 
+                 
+                 // get 1st hour from json above
+                 JsonObjectConst next_hour = response["response"]["weather.forecast_home"]["forecast"][0];
+                 float next_uv = next_hour["uv_index"].as<float>();
+                 ESP_LOGI("weather", "next hour uv index: %.1f", next_uv);
+          
+          on_error:          
+            - logger.log: error action weather
+           

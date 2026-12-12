@@ -1,0 +1,190 @@
+
+# https://esphome.io/components/api/#user-defined-actions
+# It is also possible to get data from Home Assistant to ESPHome with user-defined actions. When you declare actions in your ESPHome YAML file,
+#   they will automatically show up in Home Assistant and you can call them directly.
+
+# ie test with HA dev tool -> Actions  and use in HA automation -> THEN
+#  and search for actions which starts with esphome. 
+
+# can DO stuff on esphome
+# esphome can send status (success/error) and optionally json data with success
+
+# HA can provide variables to esphome (in  data: field of HA's yaml)
+
+api:
+  actions:
+    # in HA action is esphome.<nodename>_<action name>
+    - action: play_buzzer
+      description: Play a melody on the buzzer
+    
+      # Using the variables key you can tell ESPHome which variables to expect from Home Assistant
+      variables:
+        var1: int       
+        
+        # https://esphome.io/components/api/#action-metadata
+        song: 
+          type: string
+          description: Melody in RTTTL format
+          example: "two_short:d=4,o=5,b=100:16e6,16e6"
+        
+        
+      then:
+        # access param in ESPhome yaml
+        # !lambda 'return var1;'
+        
+        
+        #- rtttl.play:
+        #    rtttl: !lambda "return song;"
+        
+        logger.log:
+          format: "variables(param): var1: %d, song: %s"
+          tag: "buzzer USER DEFINED ACTION" # default to main 
+          args: [var1, song.c_str()]
+            
+            
+    # test with HA dev tool -> Actions  and use in HA automation -> THEN
+    #  search for actions which starts with esphome. 
+    
+    #  HA gui has switch (led) and text entry (my_str)
+    
+    # HA
+    # action: esphome.overkill_bms_f_turn_led
+    # data:
+    #   led: false
+    #   my_str: dd
+    
+    - action: turn_led
+      description: turn led on is bool is true
+      variables:
+        led: 
+          type: bool
+          description: true to lit
+          example: 'true'  #  Must be string, got <class 'bool'>. did you forget putting quotes around the value?
+        my_str: string
+        
+      then:
+        - if:
+            condition:
+              lambda: 'return led;'
+            then:
+              - light.turn_on: builtin_led_ligth        
+            else:
+              - light.turn_off: builtin_led_ligth              
+            # access param in ESPhome yaml !lambda 'return var1;'
+            
+        - lambda: |-
+            // 
+            ESP_LOGI("user defined action", "led bool was: %d", led);            
+            
+        - logger.log:
+            format: "variables(param): led(bol): %d, my_str: %s"
+            tag: "led user defined action" # default to main 
+            args: [led, my_str.c_str()]
+            
+        # [12:48:34.043][I][user defined action:160]: led bool was: 1
+        # [12:48:34.051][D][led user defined action:163]: variables(param): led(bol): 1, my_str: titi          
+            
+        
+        #################
+        # send response
+        #################        
+            
+        # api.respond Action
+        # https://esphome.io/components/api/#api-respond-action
+        # This action sends a response back to the client that called the user-defined action. 
+        #  It can report success/error status and optionally include JSON data.
+        - if:
+            condition:
+              # https://esphome.io/automations/actions/#lambda-condition
+              # # Should return either true or false
+              lambda: 'return (my_str == "bad");'
+              
+            then:
+              - logger.log: "bad is bad. responding with error"
+              - api.respond:
+                  success: false
+                  error_message: "bad is bad" 
+                  
+            else:
+              - logger.log: "responding with success"
+              - api.respond:
+                  success: true
+                  # https://esphome.io/components/api/#data-response-example
+                  # https://esphome.io/components/api/#nested-json-data
+                  
+                  data: !lambda |-
+                       //root["sensor"] = sensor_name;
+                       //root["value"] = id(my_sensor).state;
+                       //root["unit"] = "°C";
+                       //root["timestamp"] = id(homeassistant_time).now().timestamp;
+                       
+                       root["hostname"] = App.get_name();
+                       root["version"] = ESPHOME_VERSION;
+                       root["uptime"] = millis() / 1000;
+                       root["my_str"] = my_str;
+                       
+                  # This action will be auto-detected as optional mode because it uses api.respond with data:
+                
+              ########################
+              # HA side   
+              ######################## 
+              
+              # action: esphome.overkill_bms_f_turn_led
+              # data:
+              #   led: false
+              #   my_str: dd
+              # response_variable: resp
+              
+              # sending response to  HA   
+              # https://esphome.io/components/api/#calling-from-home-assistant  
+              # Actions with response support appear in Home Assistant with their response mode indicated. 
+              # ie on HA gui
+              # ==> Response variable
+              # ==> This action can return a response, if you want to use the response, enter the name of a variable the response will be saved in
+
+             
+              # use response variable in HA
+              # Response data is a set of keys, each with a value
+              # https://www.home-assistant.io/docs/automation/action/#action-response-data
+
+              # {{resp}} is {'hostname': 'overkill-bms-f', 'version': '2026.9.1', 'uptime': 781, 'my_str': 'tiit'}
+              # {{resp['my_str']}}
+              
+              # NOTE: failure will show in trace Error: Failed to execute the action call turn_led on overkill-bms-f: bad is bad
+
+              
+              
+              # test with HA dev tool -> Actions            
+              
+              #hostname: overkill-bms-f
+              #version: 2026.9.1
+              #uptime: 106
+              #my_str: tiit
+              
+              # Failed to execute the action call turn_led on overkill-bms-f: bad is bad
+             
+      
+      #################
+      # action response
+      #################
+      # status and optionally JSON data
+      # https://esphome.io/components/api/#action-responses
+    
+      # User-defined actions can send responses back to the calling client (such as Home Assistant)
+      # This enables bidirectional communication where actions can report success/error status or return structured JSON data.
+    
+    
+      # The response behavior is controlled by the supports_response option, 
+      #   which can be set explicitly or auto-detected based on your action configuration:
+    
+      # none: No response is sent. The action is “fire and forget”. This is the default.
+      # status: Reports success/error status without data. Auto-detected when api.respond is used without data:.
+      # optional: Returns JSON data when the client requests it. Auto-detected when api.respond is used with data:.
+      # only: Always returns JSON data. Must be set explicitly. Use this for query-type actions.
+
+      #  If not specified, the mode is auto-detected based on api.respond usage in the action.
+      # auto-detected as optional mode because it uses api.respond with data:
+      supports_response: optional
+      
+          
+        

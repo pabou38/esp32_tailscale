@@ -1,0 +1,102 @@
+####################
+# HTTP REQUEST 
+####################
+
+#https://esphome.io/components/http_request.html
+# The http_request component lets you make HTTP/HTTPS requests
+
+# ACTION: 
+# http_request.get, http_request.post, http_request.send
+
+# TRIGGER: 
+# on_response, on_error
+
+# https://esphome.io/components/http_request/#http_request-get-action
+# https://esphome.io/components/http_request/#on_response-trigger
+
+ 
+  
+# https://esphome.io/components/http_request/#http_request-get-action
+
+# https://esphome.io/components/http_request/#on_response-trigger
+
+# see script pushover for example of post and on_response
+
+
+########################################
+# buffer_size_rx  (The Network Pipe)
+########################################
+# defines the low-level data transit window for the network driver
+# Sets the temporary internal TCP/TLS buffer size used to stream network packets.
+# The connection fails, gets truncated network packets, or hits an "Out of buffer" error
+
+# This setting acts like a pipe handling the stream. When an ESP32 downloads web data 
+# using the ESP-IDF network stack, it pulls data chunks into an underlying hardware/driver socket buffer
+# If you are fetching data via basic http://, the default 512 bytes is us  ually enough because 
+#  the chip processes the stream sequentially as chunks arrive
+
+# # Controls the IDF client engine stream chunk (Only for ESP-IDF framework)
+
+#######################################################
+# max_response_buffer_size (The Application Storage)
+#######################################################
+# the total application memory allocated to hold your text or JSON payload.
+# Sets the maximum length of the string (body) kept in RAM for lambda processing.
+# The resulting body string is cut short, yielding invalid, unparseable JSON.
+
+# This variable allocates a block of RAM to merge those network chunks into a single unified string. 
+# This string is what populates the body variable inside an on_response: lambda loop.  
+# If you are calling a REST API that returns a 3 KB JSON payload, a default max_response_buffer_size of 1 kB 
+# will trim your data halfway through, breaking your configuration.
+# You must increase this to safely store the largest payload you anticipate receiving
+
+
+# HTTP_HEADER: Buffer length is small to fit all the headers  
+# happens when the incoming or outgoing HTTP headers exceed the default 512-byte buffer size 
+# allocate a larger size (e.g., 1024 or 2048 bytes) for buffer_size_tx or buffer_size_rx 
+# depending on whether the large headers are sent or received.
+
+   
+#     http_request: buffer_size__xx  (512)
+
+#     http_request.get max_response_buffer_size (1kb)
+
+#     online_image buffer size (65536)
+
+# xiao  800x480 /8 = 48000 bytes
+# [I][online_image:132]: Downloading image (Size: 48062)
+# [D][runtime_image:317]: Allocating buffer: 800x480, 48000 bytes
+# [D][runtime_image:230]: Decoding complete: 800x480, 48062 bytes
+# [D][online_image:159]: Image fully downloaded, 48062 bytes in 4412 ms
+
+# if ram problem, could have smaller file on server (same aspect ratio), and resize locally ?
+# c3 xiao has no psam. S3 xiao has 8mb
+
+######################
+# http request
+######################
+# https://esphome.io/components/http_request/
+
+json:
+
+http_request:
+  id: my_http_request
+  
+  # Without the root certificate bundle, certificates used by the remote HTTPS server cannot be verified, opening the HTTPS connection up to person-in-the-middle attacks
+  verify_ssl: false
+  
+  timeout: 30s    #  Defaults to 4.5s if same as esp32 watchdog, reset  task_wdt: Task watchdog got triggered
+  
+  
+  # defaults to three times timeout plus one second, and never less  than the watchdog_timeout set in the ESP32 platform configuration;
+  #watchdog_timeout: 
+  
+  # Change HTTP receive buffer size. Defaults to 512.
+  #  E (234371) HTTP_HEADER: Buffer length is small to fit all the headers   
+  # 64, 512 too small for transmit
+  buffer_size_rx: 1024
+  buffer_size_tx: 512 
+  
+  #useragent: 
+
+

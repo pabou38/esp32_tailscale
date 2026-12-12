@@ -1,0 +1,138 @@
+
+    
+###############
+# SCRIPT 
+###############
+
+#https://esphome.io/components/script.html
+
+
+########################
+# test url end point is responding
+########################
+
+# somehow GENERIC building block
+# does not care about response content, only response code == 200
+# result (bool) stored in global ret_script_test_url
+
+#- script.execute:     
+#    id: script_test_url
+#    test_url: "http://192.168.1.55:80"
+
+    #  Controls what happens when a script is invoked while it is still running from one or more previous invocations
+    
+    # single : Do not start a new run. Issue a warning. CANNOT USE max_runs:
+    # restart : Start a new run after first stopping previous run.
+    # queued : Start a new run after previous runs complete. By default, allows up to 5 total instances (1 running + 4 queued). When the limit is reached, additional calls are rejected with a warning.
+    # parallel : Start a new, independent run in parallel with previous runs.
+    
+# WARNING: use single BUT explicit script_wait in calling to make sure the script if not called again before it completes (and set global)
+# CANNOT make it synchronous here, has to be done EACH TIME on calling end 
+
+script:
+  - id: script_test_url
+    mode: single   
+    
+    parameters:
+      test_url: string     
+    
+    then:    # list of ACTIONS
+      - logger.log:
+          format: 'http request.get on url: %s'
+          args:
+            - test_url.c_str()
+          tag: "script test url"       
+      
+      - http_request.get:
+          #url: http://192.168.1.55:80
+          url: !lambda return test_url;
+          
+          # when set to true, the response data will be captured and placed into the body variable as a std::string for use in lambdas.
+          
+          ############## WTF 
+          # when true app hangs after sending the pushover.
+          # memory problem ? to be tested with PSRAM
+          # the way I test it ? button with web ui
+          # anyway, for pushover , response code == 200 is sufficient
+          ######################
+          capture_response: false
+          
+          #collect_headers:
+          #  - Content-Type
+          
+          request_headers:
+            Content-Type: application/json   
+            
+            #[09:59:03.246][D][http_request:039]: Received response header, name: content-type, value: text/html
+            #[09:59:03.248][D][http_request:039]: Received response header, name: content-length, value: 3371
+          
+            
+          ##################
+          # TRIGGER
+          # automation will be triggered when the HTTP request is complete.
+          ##################
+          
+            
+          # what we get:
+          # response as a pointer to HttpContainer object which contains content_length, status_code and duration_ms.
+          # body as std::string which contains the response body when capture_response is set
+  
+          on_response:
+          
+       
+            then:
+              - logger.log: "http request on_response triggered"            
+
+              #######################
+              # get response Values (status code, parse body)
+              #######################
+                  
+              # https://esphome.io/components/http_request.html#http-request-examples
+              # GET values from a JSON body response
+              # placed into the body variable as a std::string for use
+              # need capture_response: true 
+
+              - if:
+                  condition:
+                    lambda: 'return response->status_code == 200;'
+                  
+                  then:
+                    - logger.log: "on response OK. status code 200" 
+
+                    # set global as return code                    
+                    - globals.set:
+                        id: ret_script_test_url
+                        value: 'true'                    
+                   
+                  else:
+                    - logger.log: "on response status code not 200!!!"
+                    
+                    # set global as return code     
+                    - globals.set:
+                        id: ret_script_test_url
+                        value: 'false'    
+                        
+                    
+          # This will not be triggered if the request completes, even if the response code is not 200.
+          # network is not available, or the server is not reachable. 
+          # No information on the type of error is available and no variables are available for use in lambdas
+          
+          on_error:
+            then:
+              - logger.log: "http request failed on_error (network, server)"
+              - globals.set:
+                  id: ret_script_test_url
+                  value: 'false'   
+
+
+
+#######################
+# store return of script in globals
+####################### 
+# set based on return code of http request
+            
+globals:
+ - id: ret_script_test_url
+   type: bool
+   restore_value: no
+   initial_value: 'false'

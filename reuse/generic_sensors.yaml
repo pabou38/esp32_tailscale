@@ -1,0 +1,683 @@
+
+##########################
+#   EXAMPLE HERE
+# text sensor: version, debug, template, homeassistant
+# sensor: template
+# binary sensor : homeassistant, template, GPIO (ie a "physical" button)
+##########################
+
+# device class https://www.home-assistant.io/integrations/sensor/#device-class
+# device class for binary sensor https://www.home-assistant.io/integrations/binary_sensor/#device-class
+
+# entity category  https://developers.home-assistant.io/docs/core/entity/#generic-properties
+#  diagnostic , configuration
+
+# state class https://developers.home-assistant.io/docs/core/entity/sensor/
+# MEASUREMENT, MEASUREMENT_ANGLE, TOTAL, TOTAL_INCREASING
+
+
+# for all can use 
+
+# name: "My Sensor 2"
+# web_server:
+#   sorting_weight: -1 # Smaller numbers will be displayed first
+#   sorting_group_id: sorting_group_10 # Groups with a smaller sorting_weight will be displayed first. definition in web_server.yaml
+
+
+
+#################################################################################################################################
+
+#####################
+# TEXT sensor
+#####################
+#   uptime, version, wifi info
+#   text text
+#   mqtt subscribe
+#   lvgl
+#   ble client
+# many others hw specific
+
+
+# https://esphome.io/components/text_sensor/index.html
+# Text sensors are a lot like normal sensors. But where the “normal” sensors only represent sensors that output numbers, this component can represent any text.
+
+# The ble_scanner text sensor platform lets you track reachable BLE devices.
+# The homeassistant text sensor platform allows you to create a sensors that import states from your Home Assistant instance using the native API.
+# The template text sensor platform allows you to create a text sensor with templated values using lambdas.
+
+# HOME Assistant
+# version shows in Diagnostics tile, need to add to dashboard
+# template shows in sensor tile
+
+# The Text component Text Sensor platform allows you to view the state of any text component as a read-only text sensor.
+# https://esphome.io/components/text_sensor/text/
+#   The source text to observe.
+
+# https://esphome.io/components/text/
+# A text entity is like a text_sensor that can read a value from a device, 
+#    but is useful when that value can be set by the user/frontend    
+#    DIFFERENT than text_sensor, ie text:
+
+
+
+#########################
+# TRIGGERS
+#########################
+# https://esphome.io/components/text_sensor/#on_value
+# on_value, on_raw_value
+
+#######################
+# ACTIONS
+####################### 
+# https://esphome.io/components/text_sensor/template/#text_sensor-template-publish-action   
+# TEMPLATE text sensor only
+# You can also publish a state to a template text sensor from elsewhere in your YAML file 
+#   with the text_sensor.template.publish action.
+
+
+#- text_sensor.template.publish:
+#    id: test_select
+#    state: !lambda 'return x;'
+
+# id(template_text).publish_state("Hello World");
+  
+
+#################
+# condition
+##################
+# https://esphome.io/components/text_sensor/#text_sensor-state-condition
+# text_sensor.state     if condition or use in lambda
+
+##############
+# LAMBDA:
+##############
+# https://esphome.io/components/text_sensor/#lambda-calls 
+
+# set value
+# // from sowewhere in lambda, can Manually cause the sensor to push out a value. 
+# // not that relevant for home assistant, because the value is commin from HA    
+#// Within lambda, push a value of "Hello World"
+#    id(my_sensor).publish_state("Hello World");
+
+# .state : Retrieve the current value of the sensor as an std::string object.
+#std::string val = id(my_sensor).state;
+#ESP_LOGI("main", "Value of my sensor: %s", val.c_str());
+
+# test
+# if (id(my_text_sensor).state == "Hello World") {
+
+
+#    In Lambdas you can get the value from the trigger with x.
+
+# You define them by adding a filters block in the text_sensor configuration (at the same level as platform; or inside each text_sensor block for platforms with multiple sensors).
+# filter: upper, lower, prefix, suffix, substitute, map, lambda
+
+
+
+text_sensor:
+
+  ##################
+  # platform: version
+  ##################
+  # on web interface: version text sensor	2024.7.2 Jul 27 2024, 14:19:41
+  # [09:13:55][D][text_sensor:064]: 'version unitcams3 camera': Sending state '2024.12.4 May 16 2025, 09:12:59'
+  # https://esphome.io/components/text_sensor/version.html
+  
+  - platform: version
+    name: "version ${friendly_name}"
+    
+    on_value:
+      then:
+        # In Lambdas you can get the value from the trigger with x.
+        - lambda: |-
+            ESP_LOGD("version", "current version: %s", x.c_str());
+  
+  
+  ###############
+  # platform: debug
+  ###############
+  # https://esphome.io/components/debug.html
+            
+  - platform: debug
+
+    #  Reports the following device information:
+    # ESPHome Version, Free heap size at startup,Flash chip size, speed and mode, 
+    # Chip model, cores, revision, Chip features (BLE / BT / WiFi_BGN / EMB_FLASH / EMB_PSRAM / …)
+    #ESP-IDF version, EFuse MAC, Reset reason, Wakeup reason
+    
+    # only at start ??
+    
+    device:
+      name: "Device Info"
+      filters: 
+      
+    # ESPHome bluetooth_proxy kitchen 2855e4 Reset Reason
+    # Software Reset CPU ,Power On Reset
+    # Reports the last reboot reason in a human-readable form.
+    reset_reason:
+      name: "Reset Reason"
+      filters:
+      
+      
+      
+  ###############
+  # platform: template 
+  ###############
+  # https://esphome.io/components/text_sensor/template
+  # create a text sensor with templated values using lambdas.
+  
+  # need lambda: logic in C, return() ,or none and updated from outside
+  # lambda evaluated every so often
+
+  
+  # ACTION: text_sensor.template.publish
+  #- text_sensor.template.publish:
+  #        id: test_select
+  #       state: !lambda 'return x;'
+  
+  - platform: template
+    
+    name: "template time"    # id without name makes entity internal
+    id: current_time
+    icon: "mdi:information-box"
+    
+    entity_category: "diagnostic"  # "config" read only or user input. HA pane for device (diag , config)
+    device_class: date # Only the timestamp and date device classes are supported for text sensor.
+    
+
+    internal: false # Internal components will not be exposed to the frontend (like Home Assistant). Only specifying an id without a name will implicitly set this to true.
+
+    web_server:
+      sorting_weight: -1 # Smaller numbers will be displayed first
+      # sorting_group_id: web_sorting_group_10 # Groups with a smaller sorting_weight will be displayed first.
+      
+      
+    # https://esphome.io/components/text_sensor/#text-sensor-filters
+    # You define them by adding a filters block in the text_sensor configuration (at the same level as platform; or inside each text_sensor block for platforms with multiple sensors).
+    # filter: upper, lower, prefix, suffix, substitute, map, lambda
+    filters: 
+      - prepend: "current: "
+      - lambda: |-
+          return x + " added by lambda";
+      
+      
+    ###################
+    # lambda and update interval are specific to *template* text sensor
+    ###################  
+    # https://esphome.io/components/text_sensor/template/
+    
+    update_interval: 60s  # default 60s
+    # The interval to check the text sensor. Set to never to disable updates. Defaults to 60s.
+    # if never, or no lambda, update from from elsewhere in your YAML file
+      
+      
+    
+    # Lambda to be evaluated every update interval to get the new value of the text sensor
+    
+    # return {"STRING LITERAL"}; the new value for the sensor of type std::string. Has to be in brackets {}!
+    # return {}; if you don’t want to publish a new state (advanced).
+    
+    # lambda is OPTIONAL. can also publish a state to a template text sensor from elsewhere in your YAML file
+    # https://esphome.io/components/text_sensor/template/#text_sensor-template-publish-action
+    
+    #- text_sensor.template.publish:
+    #  id: template_text
+    #  state: "Hello World"
+    #  state: !lambda 'return "Hello World";'
+    
+    #return { ESPHOME_PROJECT_VERSION };
+    #return { ESPHOME_PROJECT_VERSION " " + App.get_compilation_time() };
+    #return { ESPHOME_PROJECT_NAME };
+      
+      
+      
+    lambda: |-
+      //return {"template text sensor"};
+      char str[30];
+      time_t currTime = id(sntp_time).now().timestamp;
+      
+      // build std::string
+      strftime(str, sizeof(str), "%Y-%m-%d %H:%M", localtime(&currTime));
+      
+      // need {}
+      return  { str };
+      // return {"Hello PABOU"};
+      
+      
+      char buf[256];
+      sprintf(buf,  "BMS2: delta: %.1f, vmax: %.1f, vmin: %.1f", id(current_delta_2), id(current_vmax_2), id(current_vmin_2));
+      ESP_LOGD("text sensor template", "text: %s", buf);
+      return {buf};
+       
+    # [D][text_sensor:064]: 'template time': Sending state 'current: 2025-05-29 10:52 added by lambda'
+    
+    
+  # update this text sensor template with GLOBAL id select template
+  # log select and number template
+  # this is pooling. 
+  - platform: template
+    update_interval: 30s
+    name: "template text"
+    id: template_text  # to acces from elsewhere
+    lambda: |-
+      // log both select and number current globals
+      // Retrieve the current value of the sensor as an std::string object.
+      std::string val = id(my_global_select);
+      int val1 = id(my_global_number);
+      
+      ESP_LOGD("in text sensor template", "template select: %s. number select %d", val.c_str(), val1);
+      
+      // use GLOBAL from select template set in another component
+      return(id(my_global_select));
+      
+    #lambda: |-
+    #  char buf[256];
+    #  sprintf(buf,  "BMS2: delta: %.1f, vmax: %.1f, vmin: %.1f", id(current_delta_2), id(current_vmax_2), id(current_vmin_2));
+    #  ESP_LOGD("text sensor template", "text: %s", buf);
+    #  return {buf};
+    
+    
+  
+  ###############
+  # platform: homeassistant
+  ###############
+  # https://esphome.io/components/text_sensor/homeassistant/
+  # import states from your Home Assistant instance using the native API.
+  # Although you might not plan to export states from the node and you do not need an entity of the node in Home Assistant, this component still requires you to register the node under Home Assistant. 
+  
+  - platform: homeassistant
+    name: "homeassistant text"
+    id: homeassistant_text
+    entity_id: sensor.weather_forecast
+    
+  # can also import attribute
+  - platform: homeassistant
+    name: "homeassistant text"
+    id: effect
+    entity_id: light.led_strip
+    attribute: effect
+    
+   ##################
+   # platform text
+   ##################
+   # https://esphome.io/components/text_sensor/text/
+   # The Text component Text Sensor platform allows you to view the state of any text component as a read-only text sensor.
+   
+   - platform: text
+    name: "Text state"
+    
+    # The source text to observe.
+    source_id: text_component 
+   
+########################
+# text component (aka text entity)
+########################
+# https://esphome.io/components/text/
+# A text entity is like a text_sensor that can read a value from a de vice, 
+#   but is useful when that value can be set by the user/frontend.
+
+    
+
+text:
+  name: Livingroom Text
+  id: text_component
+  icon: "mdi:cursor-text"
+  internal: false # Only specifying an id without a name will implicitly set this to true.
+  mode: text  # or password
+  optimistic: true
+  min_length: 0
+  max_length: 100
+  platform: template
+ 
+  # https://esphome.io/components/web_server/#config-webserver-version-3-options
+  
+  on_value:
+    then:
+    # In Lambdas you can get the value from the trigger with x.
+      - logger.log:
+        format: "%s"
+        args: ["x.c_str()"]
+        
+  #https://esphome.io/components/text/#text-set-action
+  - text.set:
+    id: my_text
+    value: "Hello World"
+    
+    
+    # You can access the most recent state of the text in lambdas using id(text_id).state
+    
+    // Within lambda, push a value of 42
+    auto call = id(my_text).make_call();
+    call.set_value("Hello World");
+    call.perform();
+    
+    ESP_LOGI("main", "Value of my text: %s", id(my_text).state.c_str());
+  
+  
+  
+  
+  
+  
+
+#################################################################################################################################
+
+ 
+  
+#####################
+# SENSORS
+#####################
+
+# https://esphome.io/components/sensor/index.html
+
+# platform: adc, HA, template, ntc , .....
+
+# The template sensor platform allows you to create a sensor with templated values using lambdas.
+# The homeassistant sensor platform allows you to create sensors that import states from your Home Assistant instance using the native API.
+
+# The uptime sensor allows you to track the time the ESP has stayed up for in seconds. Time rollovers are automatically handled. 
+# The wifi_signal sensor platform allows you to read the signal strength of the currently connected WiFi Access Point.
+
+############
+# trigger
+############
+# https://esphome.io/components/sensor/index.html#sensor-automation
+
+# on_value: triggered when a new value that has passed through all filters is published.
+# on_value_range:  if a sensor value passes from outside a defined range of values to inside a range
+# on_raw_value: triggered when a new value is received that hasn’t passed through any filters
+
+
+#############
+# lambda
+#############
+
+# most recent state of the sensor in lambdas using id(sensor_id).get_state(). Is NAN if no value has gotten through all filters yet.
+
+# most recent raw state using id(sensor_id).get_raw_state()
+
+# on_value: In Lambdas you can get the value from the trigger with x.
+
+# Manually cause the sensor to push out a value. It will then be processed by the sensor filters, 
+# once filtered  will propagate though ESPHome and though the API to Home Assistant or out via MQTT if configured.
+# id(my_sensor).publish_state(42.0);
+   
+          
+
+###############
+# CONDITIONS
+###############
+
+# https://esphome.io/components/sensor/index.html#sensor-in_range-condition
+# sensor.in_range
+
+
+##############
+# ACTIONS  TEMPLATE ONLY
+###############
+
+# https://esphome.io/components/sensor/template/#sensor-template-publish-action
+# sensor.template.publish 
+# You can also publish a state to a template sensor from elsewhere in your YAML file with the sensor.template.publish
+
+# - sensor.template.publish:
+#      id: template_sens
+#      state: 42.0
+
+#  - sensor.template.publish:
+#      id: template_sens
+#      state: !lambda 'return 42.0;'
+
+
+sensor:               
+    
+  - platform: xxxx
+  # Optional variables:
+  name: xxx
+  id: xxx
+  icon: "mdi:water-percent"
+  
+  device_class: "temperature" 
+  # https://www.home-assistant.io/integrations/sensor/#device-class
+  
+  state_class: "measurement" # MEASUREMENT, MEASUREMENT_ANGLE, TOTAL, TOTAL_INCREASING
+  #https://developers.home-assistant.io/docs/core/entity/sensor/
+  
+  #entity_category: "diagnostic" # or configuration
+  
+  unit_of_measurement: "°C"
+  
+  accuracy_decimals: 1
+  
+  expire_after: 30s  # MQTT
+  
+  internal: false
+  
+  web_server:
+      sorting_weight: -1 # Smaller numbers will be displayed first
+      # sorting_group_id: web_sorting_group_10 # Groups with a smaller sorting_weight will be displayed first.
+      
+  
+  # https://esphome.io/components/sensor/index.html#sensor-filters
+  filters:
+    - sliding_window_moving_average:
+        window_size: 15
+        send_every: 15
+        
+        
+  
+  ###################
+  # platform: template
+  ###################
+  # https://esphome.io/components/sensor/template
+  # The template sensor platform allows you to create a sensor with templated values using lambdas.
+  
+  
+  - platform: template
+    name: "template sensor from number"  # at least one of id and name
+    id: xxx
+    device_class: battery # https://www.home-assistant.io/integrations/sensor/#device-class
+    
+    lambda: |-
+      // if (id(some_binary_sensor).state)
+          return(id(template_number).state);
+      // return <FLOATING_POINT_NUMBER>;
+      // return(42.0);
+      // return NAN; if the state should be considered invalid to indicate an error
+      // return {}; if you don’t want to publish a new state
+      
+    update_interval: 10s # The interval to check the sensor. Set to never to disable updates
+    
+    # if never, or no lamdba, update from from elsewhere in your YAML file
+    # You can also publish a state to a template sensor from elsewhere in your YAML file with the sensor.template.publish
+  
+ 
+   
+  ###################
+  # platform: home assistant
+  ###################
+  # see ha_integration.yaml
+  
+  
+  ###################
+  # platform duty time
+  ####################
+  # https://esphome.io/components/sensor/duty_time/
+  # Allows you to track the total duty time of some object, for example, a light bulb, in seconds
+  # Able to calculate the last turn-on time when an optional sensor last_time is included in the configuration.
+    
+
+#################################################################################################################################
+
+
+
+################
+# binary sensor
+################
+# https://esphome.io/components/binary_sensor/
+
+# template, HA, GPIO (ie a physical button)
+# VARIOUS sensor types: touch, mechanical, nfc, presence,   status, switch, template, home assistant
+
+# With binary sensor filters you can customize how ESPHome handles your binary sensor values even more. 
+# They are similar to Sensor Filters.
+# You can access the current state of the binary sensor in lambdas using id(binary_sensor_id).state.
+
+
+# HOME Assistant
+# status shows in Diagnostics tile, need to add to dashboard
+
+# They will automatically appear in the Home Assistant front-end and have several configuration options.
+
+###############
+# TRIGGER: 
+###############
+on_press, on_release, 
+on_state,  when a new state is received (and thus combines on_press and on_release into one trigger)
+on_state_change
+on_click, on_double_click, on_multi_click
+
+##############
+# lambda
+##############
+current state of the binary sensor in lambdas using id(binary_sensor_id).state.
+# // Within lambda, publish an OFF state.
+id(my_binary_sensor).publish_state(false);
+
+###############
+# CONDITIONS: 
+###############
+binary_sensor.is_on / binary_sensor.is_off 
+
+
+# The template binary sensor platform allows you to define any lambda template and construct a binary sensor out if it.
+# The GPIO Binary Sensor platform allows you to use any input pin on your device as a binary sensor.
+# The homeassistant binary sensor platform allows you to create binary sensors that import states from your Home Assistant instance using the native API.
+# The Status Binary Sensor exposes the node state (if it’s connected to via MQTT/native API) for Home Assistant. # status shows in HA Diagnostics tile
+
+
+
+binary_sensor: 
+
+  ###########################
+  # platform: home assistant
+  ###########################
+  
+  # see ha integration
+  
+     
+  ####################################
+  # platform: template
+  ####################################
+  
+  # https://esphome.io/components/binary_sensor/template
+  # The template binary sensor platform allows you to define a boolean condition and use it to provide a binary sensor. 
+  # The condition may be expressed as a C++ lambda, or as a YAML expression
+  # The condition expression will be evaluated continually, on each call to the component’s loop() method, which is typically every 16ms.
+    
+  # lambda and condition may not both be present in the configuration.
+
+  # lambda:    
+  # eg use state of another entity to set state   if (id(ultrasonic_sensor1).state  return(true)
+  
+  # return true; if the binary sensor should be ON.
+  # return false; if the binary sensor should be OFF.
+  # return {}; if the state is not known. The last known state will be maintained.
+  
+  # As an alternative to using a lambda you may use ESPHome condition expressions:
+  # condition:
+  #    sensor.in_range:
+  
+  
+  ##### NO DEFAULT
+  # In ESPHome, a Template Binary Sensor has no fixed default state on its own—its value is determined by your lambda or YAML 
+  # condition expression (or by calling publish_state()), and it remains unset/unavailable until a state is evaluated and published
+  
+  ###########
+  # ACTION 
+  ###########
+  
+  # https://esphome.io/components/binary_sensor/template/#binary_sensor-template-publish-action
+  # You can also publish a state to a template binary sensor from elsewhere in your YAML file with binary_sensor.template.publish 
+  
+  # NOTE: state is TEMPLATABLE  
+  
+  #- binary_sensor.template.publish:
+  #   id: template_bin
+  #   state: !lambda 'return id(some_sensor).state > 30;'
+  
+  # id(template_bin).publish_state(true);
+  
+  - platform: template
+    name: "template binary number >5"
+    id: bin_5 # to access from outside
+    icon: mdi:
+    
+    device_class: Problem
+    # https://www.home-assistant.io/integrations/binary_sensor/#device-class
+    # icon square, not running  OR triangle running
+    
+    # if no device class
+    # icon empty circle off, tick on
+    
+    # https://esphome.io/components/binary_sensor/#binary-sensor-filters
+    filters: 
+      # invert, delayed, autorepeat, settle, lambda, timeout
+      #  Specify any lambda for more complex filters. The input value from the binary sensor is x and you can return true for ON, false for OFF, and {} to stop the filter chain.
+    
+    
+    lambda: |-
+      // 
+      if (id(xxxx).state > 5) {
+        return true;
+      } else {
+        return false;
+      }
+      //return true; if the binary sensor should be ON.
+      //return false; if the binary sensor should be OFF.
+      //return {}; if the state is not known. The last known state will be maintained.
+      
+      
+      
+  ####################################     
+  # platform: gpio
+  ####################################
+  # https://esphome.io/components/binary_sensor/gpio/
+  # allows you to use any input pin on your device as a binary sensor. 
+  
+  
+  # button 39, 37 connect GPIO to GND, ie active low
+  # inverted: false  = > on web ui: not pressed: tick with black background. pressed: no tick white background
+  #   =====>  if active LOW, inverted: true 
+
+  
+  - platform: gpio
+    pin:
+      number: GPIO41
+      inverted: true # Inverted means pressed=LOW, released=HIGH (common for buttons with pullup) 
+      allow_other_uses: false  # share with wakeup pin      
+      mode: 
+        pullup: true # Enable internal pullup resistor (keeps pin HIGH when button not pressed)
+        input: true
+      #mode: INPUT_PULLUP
+      
+        
+    name: ${name} Button
+      
+    # Filters clean up the button signal
+    # https://esphome.io/components/binary_sensor/#binary-sensor-filters
+    filters:
+      # Debouncing: Ignore button bouncing for 10 milliseconds 
+      # will only make the signal go high if the button has stayed high for more than 20ms 
+      # https://esphome.io/components/binary_sensor/#delayed_on         
+        - delayed_on: 20ms        
+        - delayed_off: 20ms      
+      
+    device_class: running # https://www.home-assistant.io/integrations/binary_sensor/#device-class
+      
+    on_press:
+      then:
+        - logger.log: "button pressed"
+    on_release:
+      then:
+        - logger.log: "button released"
+            

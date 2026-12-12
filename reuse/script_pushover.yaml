@@ -1,0 +1,388 @@
+
+# https://community.home-assistant.io/t/about-secret-variables/784454/7
+
+substitutions:
+  pushover_token: !secret pushover_token
+  pushover_user: !secret pushover_user
+  
+  
+###############
+# SCRIPT 
+###############
+
+# id(send_pushover)->execute("ESPHOME BMS1 recovered", buf, "1");
+
+#https://esphome.io/components/script.html
+# ESPHome’s script component allows you to define a list of steps (actions) in a central place. 
+# You can then execute the script from nearly anywhere in your device’s configuration with a single call.
+
+###############
+# ACTIONS: 
+###############
+
+# script.execute
+# https://esphome.io/components/script/#script-execute-action
+# The script mode dictates what will happen if the script was already running.
+
+
+# - script.execute:     # PARAM
+    #id: script_pushover
+    #title: "test pushover
+    #content: "testing pushover by pressing button"
+    
+# - script.execute: my_script  NO PARAMS  
+
+# id(my_script).execute();   NO PARAM
+# id(blink_light)->execute(1000); PARAMS
+# id(send_ha_event)->execute("ESPHOME BMS", "unbalanced");
+
+
+#script.stop
+# https://esphome.io/components/script/#script-stop-action
+# This is useful if you want to stop a script that contains a delay action, wait_until action, or is inside a while loop, etc.
+# You can also call this action from the script itself, and any subsequent action will not be executed.
+# - script.stop: my_script
+# lambda: 'id(my_script).stop();'
+
+# script.wait
+# https://esphome.io/components/script/#script-wait-action
+# This action suspends execution of the automation until a script has finished executing.
+# If no script is executing, this will continue immediately
+# If multiple instances of the script are running in parallel, this will block until all of them have terminated.
+# NOTE: see also mode: queued
+# NOTE: see https://esphome.io/automations/actions/#actions-that-wait
+
+# This can’t be used in a lambda as it would block all functioning of the device. The script wouldn’t even get to run.
+
+# wait_until and script.wait allocate memory on the heap each time they start waiting, 
+#  and they check their condition on every pass of the main loop until it is true.
+
+
+# - script.wait: script_pushover   # do not wait. seems can trigger watchdog
+
+
+#############
+# parameters
+##############
+# https://esphome.io/components/script/#script-parameters
+#  The arguments given when calling the script can be used within the script’s lambda actions
+# - delay: !lambda return delay_ms;
+
+###############
+# CONDITIONS
+############### 
+# https://esphome.io/components/script/#script-is_running-condition
+# if:
+#    condition:
+#      - script.is_running: my_script
+
+# 'if (id(my_script).is_running()) {}
+
+script:
+
+  - id: send_pushover
+    
+    #  Controls what happens when a script is invoked while it is still running from one or more previous invocations
+    
+    # single : Do not start a new run. Issue a warning. CANNOT USE max_runs:
+    # restart : Start a new run after first stopping previous run.
+    # queued : Start a new run after previous runs complete. By default, allows up to 5 total instances (1 running + 4 queued). When the limit is reached, additional calls are rejected with a warning.
+    # parallel : Start a new, independent run in parallel with previous runs.
+
+    mode: single  
+    
+    # Specifies max total instances (including the running one). Defaults to 5 (1 running + 4 queued)
+    # The option 'max_runs' is only valid in 'queued' and 'parallel' mode
+    #max_runs: 5
+    
+    # bool : A boolean true/false. C++ type: bool
+    # int : An integer. C++ type: int32_t
+    # float : A floating point number. C++ type: float
+    # string : A string. C++ type: std::string
+    
+    # Each of these also exist in array form: bool[] : An array of boolean values. C++ type: std::vector<bool>   
+    
+    ####################
+    # pushover priority
+    #####################
+    # By default, messages have normal priority (a priority of 0)
+    # -2 to 2  https://pushover.net/api#priority  1 = red but no sound   
+    
+    # -1
+    # Messages with a priority parameter of -1 will be considered low priority and will not generate any sound or vibration, 
+    #   but will still generate a popup/scrolling notification depending on the client operating system. 
+    # Messages delivered during a user's quiet hours are sent as though they had a priority of (-1).
+    
+    
+    # 0
+    # Messages sent without a priority parameter, or sent with the parameter set to 0, will have the default priority. 
+    # These messages trigger sound, vibration, and display an alert according to the user's device settings
+    # On Android, the message will scroll at the top of the screen and appear in the notification center.
+    #If a user has quiet hours set and your message is received during those times, your message will be delivered as though it had a priority of -1.
+    
+    # 1    
+    #Messages sent with a priority of 1 are high priority messages that bypass a user's quiet hours. 
+    #These messages will always play a sound and vibrate (if the user's device is configured to) regardless of the delivery time. 
+    #High-priority should only be used when necessary and appropriate.
+    #High-priority messages are highlighted in red in the device clients.
+    
+    #  in red in notif list. individual notif are not red
+    #  in list, I see title, content, in red
+    #  in notif, I se title, high priority, from Pi tinkering on timestamp, content
+    
+    # 2
+    # Emergency-priority notifications are similar to high-priority notifications, but they are repeated until the notification is acknowledged by the user. 
+    # retry and expire parameters must be supplied.
+    
+    
+    parameters:
+      title: string
+      content: string
+      priority: string   # "1"
+    
+    then:  # list of ACTIONS
+    
+      - logger.log:          
+          tag: "script pushover"         
+          format: "pushover. title:%s, content:%s, priority:%s"
+          args:
+            - title.c_str()
+            - content.c_str()
+            - priority.c_str()
+     
+           
+      # http.requests action
+      # https://community.home-assistant.io/t/esphome-on-boot-push-message-over-http-post/754074/2
+      
+      #[15:23:27][D][main:335]: running on_boot automation. sending pushover
+      #[15:23:29][D][http_request.arduino:124]: Content-Length: -1
+      #[15:23:29][D][on_response:659]: response from pushover http request. status: 200, Duration: 1825 ms
+      #[15:23:29][D][ESP_LOGD lambda:047]: Response status: 200, Duration: 1825 ms
+      
+      #If your POST request to our API was valid, you will receive an HTTP 200 (OK) status, with a JSON object containing a status code of 1.
+      # pushover returns: {"status":1,"request":"502f585a-5316-4138-8f84-7a0c5b327b91"}
+   
+      #If any input was invalid, you will receive an HTTP 4xx status,                                                        
+      #{"user":"invalid","errors":["user identifier is invalid"], "status":0,"request":"5042853c-402d-4a18-abcb-168734a801de"}  
+      
+      
+      
+      - http_request.post:      
+      
+        url: https://api.pushover.net/1/messages.json
+          
+          # when set to true, the response data will be captured and placed into the body variable as a std::string for use in lambdas.
+          
+          ############## WTF 
+          # when true app hangs after sending the pushover.
+          # memory problem ? to be tested with PSRAM
+          # the way I test it ? button with web ui
+          # anyway, for pushover , response code == 200 is sufficient. no need to parse response body
+          ######################
+          capture_response: false
+          
+          #collect_headers:
+          #  - Content-Type
+          
+          request_headers:
+            Content-Type: application/json
+            
+          #################
+          # populate body 
+          # (str, json syntax 1 , json syntax 2)
+          #################
+          
+          # NOTE to send pushover priority as int in json, ie use syntax 2 (see below)
+          # NOTE but need to access token (stored in secret.yaml) from inside lambda
+          # NOTE: at the end, using priority as a string is OK, so all this fuss is not really needed
+          
+          # A HTTP body in JSON format. Values are templatable. See Examples.  for PUT
+          
+          # https://esphome.io/automations/templates#config-templatable
+          
+          
+          # syntax 1 (cannot send int or bool)  or 2
+          # https://esphome.io/components/http_request/#examples
+          
+          # POST Body in JSON format (syntax 1)
+          # https://esphome.io/components/http_request/#post-body-in-json-format-syntax-1
+          # all values of the map must be strings. 
+          # It is not possible to send JSON boolean or numbers with this syntax.
+          # json:
+          #   key:value
+          # {"key": "42.0", "greeting": "Hello World"}
+          
+          # POST Body in JSON format (syntax 2)
+          # https://esphome.io/components/http_request/#post-body-in-json-format-syntax-2
+          # use this syntax to send boolean or numbers in JSON.
+          # json: |- 
+          #    root["key"] = id(my_sensor).state;
+          # {"key": 42.0, "greeting": "Hello World"}
+          
+          # POST BODY in STR 
+          # can also use non json body
+          # body: lambda return id(my_sensor).state;          
+          
+     
+          # SYNTAX 1 (cannot send int or bool), so everything is sent as str
+          # https://community.home-assistant.io/t/esphome-on-boot-push-message-over-http-post/754074/2
+          
+          #json:
+          #  token: !secret pushover_token
+          #  user: !secret pushover_user
+          #  message: !lambda return content; # script param
+          #  title:  !lambda return title;
+
+          # https://pushover.net/api#sounds          
+          #  sound: "bugle" # optional 
+            #priority: !lambda return priority; 
+            #  Must be string, got <class 'esphome.helpers.EInt'>. did you forget putting quotes around the value?.
+          #  priority: "1"   
+          
+            #retry: "120" # retry is mandatory with prio 2
+            #expire: "6000" # expire is mandatory with prio 2
+            
+          # SYNTAX 2 , to use int BUT AT THE END PRIORITY AS A STRING IS OK
+          # access secret from LAMBDA
+          # https://community.home-assistant.io/t/about-secret-variables/784454/7
+          json: |-          
+              std::string token = "${pushover_token}";
+              std::string user = "${pushover_user}";
+              
+              root["token"] = token;
+              root["user"] = user;             
+              
+              // from param. directly using param name, as already in lambda
+              root["message"] = content;
+              root["title"] = title;
+              
+              // param is str, I want json value is int
+              //int pri = atoi( priority.c_str() )          
+              
+              root["priority"] = priority; // priority as a string is ok        
+              
+              root["sound"] = "bugle";  // ta tata. if it does not work check also mobile
+          
+    
+            
+          ##################
+          # TRIGGER
+          # automation will be triggered when the HTTP request is complete.
+          ##################
+          
+            
+          # what we get:
+          # response as a pointer to HttpContainer object which contains content_length, status_code and duration_ms.
+          # body as std::string which contains the response body when capture_response is set
+  
+          on_response:
+          
+            #[12:35:34][D][main:127]: pushover on_response triggered
+            #[12:35:34][D][on_response trigger:130]: response from pushover http request. status: 200, Duration: 1488 ms
+       
+            then:
+              - logger.log: "pushover on_response triggered"
+            
+              # response as a pointer to HttpContainer object which contains content_length, status_code and duration_ms.
+              # [D][on_response trigger:130]: response from pushover http request. status: 200, Duration: 1487 ms
+              - logger.log:
+                  # compile warning: duration is not %u (unsigned int), nor %d, but uint32_t ,ie long unsigned int
+                  format: 'response from pushover http request. status: %d, Duration: %lu ms'
+                  args:
+                    - response->status_code
+                    - response->duration_ms
+                  tag: "on_response trigger"   
+                  
+              - lambda: |-
+                  // compile warning  duration is not %u (unsigned int), nor %d, but uint32_t  long unsigned int
+                  // use %lu
+                  
+                    ESP_LOGD("pushover on response", "Response status: %d, Duration: %lu ms", response->status_code, response->duration_ms);
+                  // [D][pushover on response:169]: Response status: 200, Duration: 1487 ms
+
+              #######################
+              # get response Values (status code, parse body)
+              #######################
+                  
+              # https://esphome.io/components/http_request.html#http-request-examples
+              # GET values from a JSON body response
+              # placed into the body variable as a std::string for use
+              # need capture_response: true 
+
+              - if:
+                  condition:
+                    lambda: 'return response->status_code == 200;'
+                  
+                  then:
+                    - logger.log:
+                        tag: "on response OK. status code 200"
+                        format: "no body"
+                        #args: ['body.c_str()' ]
+                       
+                    
+                    - lambda: |-
+                        // this is C++ mystery parse body 
+                        //json::parse_json(body, [](JsonObject root) -> bool {
+                        
+                        //if (root["status"]) {
+                        // do something with this
+                        //ESP_LOGD("parse json body", "status %d", root["status"]);
+                        //return true;
+                        //}
+                        
+                        //else {
+                        
+                        //ESP_LOGD("parse json body" ,"No status key in this json!");
+                        //return false;
+                        //}
+                        
+                        //});
+                    
+                  else:
+                    - logger.log:
+                        tag: "on response status code not 200"
+                        format: "no body"
+                        #args: ['body.c_str()' ]
+                    
+          # This will not be triggered if the request completes, even if the response code is not 200.
+          # network is not available, or the server is not reachable. 
+          # No information on the type of error is available and no variables are available for use in lambdas
+          
+          on_error:
+            then:
+              - logger.log: "http request failed on_error (network, server)"
+              
+              
+# - script.wait: script_pushover   # do not wait. seems can trigger watchdog
+
+
+####################
+# button to test
+####################
+    
+#[D][button:010]: 'test pushover' Pressed.
+#[D][main:181]: test pushover button pressed             
+button:
+  - platform: template 
+    name: "test pushover"
+    id: test_pushover
+    icon: "mdi:test-tube"
+    internal: false
+    web_server:
+      sorting_weight: 100
+    
+    on_press:
+      - logger.log: "test pushover button pressed"
+      
+      - script.execute: 
+          id: send_pushover
+          title: "test pushover"
+          content: "testing pushover by pressing button. priority 1"  
+          priority: "1"   # as a string is OK
+          
+          #title: !lambda 'return id(random_glob);'  
+   
+               #char buf[256];
+               #sprintf(buf,  "delta cell: %0.0f", id(delta_cell)));
+               #ESP_LOGW("interval", "sending pushover for BMS1 RECOVERED: %s", buf);
+               #id(script_pushover)->execute("ESPHOME BMS1 recovered", buf, "1");

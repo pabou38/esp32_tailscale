@@ -1,0 +1,79 @@
+
+#######################
+# application specific on_boot
+#######################
+# https://esphome.io/components/esphome/#on_boot
+
+# This automation will be triggered when the ESP boots up. 
+# By default, it is executed after everything else is already set up. 
+# You can however change this using the priority parameter. 
+
+# The priority to execute your custom initialization code.  Defaults to 600
+# A higher value means a high priority and thus also your code being executed earlier  
+
+# 800.0 : This is where all hardware initialization of vital components is executed. For example setting switches to their initial state.
+# 700  on wake ?  
+# 600.0 : This is where most sensors are set up.
+# 250.0 : At this priority, WiFi is initialized.
+# 200.0 : Network connections like MQTT/native API are set up at this priority.
+# -100.0 : At this priority, pretty much everything should already be initialized.
+
+# on_wake automations run after restored global variables have been loaded 
+#   and before on_boot automations with a priority below 700 (which includes the default priority of 600). 
+# This means an on_wake automation can update a global variable that an on_boot automation then uses.
+
+
+esphome:
+  on_boot:
+    - priority: -101
+      then:
+      
+        #################
+        # disable deep sleep at boot to manage with action
+        #################
+                
+        - logger.log: "disabling deep sleep at boot (priority -101) to manage on my own"
+        - deep_sleep.prevent: deep_sleep_1  
+        
+        #################
+        # enable battery monitor   
+        #################
+        
+        - logger.log: "enable battery monitor"
+        - output.turn_on: bsp_battery_enable  
+        
+        # https://aguacatec.es/integrar-el-reterminal-e1001-en-ha/
+        - component.update: battery_voltage
+        - component.update: battery_level
+        
+        
+        #################
+        # audio feedback
+        #################
+        
+        #- rtttl.play: 'siren:d=8,o=5,b=100:d,e,d,e,d,e,d,e'
+        
+    
+    # https://esphome.io/components/time/pcf8563/
+    - priority: 600
+      then:
+        - logger.log: "read rtc (priority 600) at boot"
+        
+        ####################
+        # triggers a synchronization of the current system time from the RTC hardware
+        ####################
+        
+        # read the RTC time once when the system boots
+        
+        # This Action triggers a synchronization of the current system time from the RTC hardware
+        # The PCF8563 component will automatically read the RTC clock every 15 minutes by default 
+        #  and synchronize the system clock when a valid timestamp was read from the RTC. 
+        #  (The update_interval can be changed.) This action can be used to trigger additional synchronizations.
+        - pcf8563.read_time:
+
+
+        
+
+   
+   
+

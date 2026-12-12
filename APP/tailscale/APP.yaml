@@ -1,0 +1,57 @@
+# https://github.com/Csontikka/esphome-tailscale
+
+     
+tailscale:
+
+  # secrets.yaml must exist in this dir
+  auth_key: !secret tailscale_auth_key  
+  
+  #hostname: "tailscale-1"   # name:
+  hostname: $name
+  
+  
+  
+##################
+# Pre-authentication keys (called auth keys)
+##################
+
+# https://console.tailscale.com/admin/settings/keys
+
+# Pre-authentication keys (called auth keys) let you register new nodes without needing to sign in using a web browser
+# https://tailscale.com/docs/features/access-control/auth-keys
+
+# An auth key authenticates a device as the user who generated the key
+
+# One-off, for one-time use. They can only be used to connect a device or server one time
+# Reusable, for multiple uses. They can be used to connect multiple devices. 
+#    For example, multiple instances of an on-premises database might use a reusable key to connect.
+
+# An auth key automatically expires after the number of days you specified when you generated the key. 
+#    You can choose the number of days, between 1 and 90 inclusive
+
+
+# tskey-auth-k22DDn8xxxx
+# This key will expire on Feb 10, 2027. If youʼll then want to continue using a key, youʼll need to generate a new one.
+
+
+#Ephemeral
+#Devices authenticated by this key will be automatically removed after going offline. Learn more
+
+
+#Tags
+#Devices authenticated by this key will be automatically tagged. This will also disable node key expiry for the device. Learn more
+
+###############
+# Disable key expiry on the new node
+###############
+
+# https://github.com/Csontikka/esphome-tailscale#5-disable-key-expiry-on-the-new-node
+
+
+# Expiry disabled grey badge in console
+
+
+
+#####################
+# see tailscale_entities.yaml
+#####################

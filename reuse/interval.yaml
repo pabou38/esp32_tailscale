@@ -1,0 +1,25 @@
+
+
+###################
+# interval
+###################
+# https://esphome.io/components/interval.html
+# This component allows you to run actions at fixed time intervals.
+# it’s possible to achieve the same thing with the time.on_time trigger
+
+#SEE ALSO time component , on_time trigger (cron type)
+
+interval:
+  #- interval: 1min
+  - interval: 240s
+    startup_delay: 30s # If a startup delay is configured, the first execution of the actions will not occur before at least that time after boot.
+    then: # The action to perform.
+    
+      #lambda: |-
+      logger.log:
+        tag: "interval"
+        format: "action interval every x sec"
+        
+        # [10:58:37][D][interval:231]: interval
+        
+        

@@ -1,0 +1,52 @@
+   
+#################
+# sun
+#################
+# https://esphome.io/components/sun/
+
+# sun.is_above_horizon / sun.is_below_horizon
+
+sun:
+  latitude: 45.133331° # float): The latitude for performing the calculation.
+  longitude: 5.533330°
+  
+  on_sunrise:
+    - then:
+        - logger.log: Good morning!
+    # Custom elevation, will be called shortly after the trigger above.
+    - elevation: 6°
+      then:
+        - logger.log: Good morning 2!
+        
+  on_sunset:
+    - then:
+        - logger.log: Good evening!
+
+
+
+
+
+# Next Sunrise 07:11:26
+# Next Sunset 19:58:41
+text_sensor:    
+  # https://esphome.io/components/sun/
+  # requires sun component
+  - platform: sun
+    name: Next Sunrise
+    type: sunrise
+    
+  - platform: sun
+    name: Next Sunset
+    type: sunset
+
+# create 2 sensors
+# Sun Azimuth 110.3 °
+# Sun Elevation 25.6 °
+sensor: 
+    # https://esphome.io/components/sun/
+  - platform: sun
+    name: Sun Elevation
+    type: elevation
+  - platform: sun
+    name: Sun Azimuth
+    type: azimuth

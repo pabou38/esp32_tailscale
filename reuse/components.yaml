@@ -1,0 +1,43 @@
+
+# https://esphome.io/components/external_components/
+
+
+# type One of local, git
+# https://esphome.io/components/external_components/#git
+
+# refresh
+# https://esphome.io/components/external_components/#refresh
+
+# The interval the source will be checked. Has no effect on local. Defaults to 1day
+# Components are initially cloned into a cache directory, 
+# then the repository is checked for updates (via git pull) after the refresh: time passes since last check.
+# You can make ESPHome check the repository every time by setting this option to 0s,
+
+
+#external_components:
+    
+  # visionS3
+  # https://community.home-assistant.io/t/share-esphome-custom-component-for-espressif-edge-ai-yolo11-on-esp32-s3/1010951
+  # https://github.com/youkorr/s3_vision
+
+  - source:
+      type: git
+      url: https://github.com/youkorr/s3_vision
+      ref: main
+    components: [vision]
+    #refresh: 1000s  
+    refresh: 1days 
+    #refresh: 0s    
+    
+    
+  # AtomS3R BMI270/BMM150 External Component
+  # https://docs.m5stack.com/en/homeassistant/cameras/atoms3r_m12
+    
+  - source: github://DennisGaida/m5stack-atoms3r-components@main
+    components: [bmi270_bmm150]
+    
+  
+  # ESPHome external component for the M5Stack PM1 power-management IC (PMIC).
+  # https://github.com/GitNik1/esphome-m5pm1  
+  - source: github://GitNik1/esphome-m5pm1@main
+    components: [m5pm1]

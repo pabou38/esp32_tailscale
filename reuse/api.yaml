@@ -1,0 +1,125 @@
+###########################
+# Home Assistant native API
+###########################
+# https://esphome.io/components/api.html
+
+# After adding an api: line to your ESPHome configuration you can go to the Home Assistant web interface 
+#  and navigate to the “Integrations” screen in the “Configuration” panel. 
+# Then wait for the ESPHome device to show up under the discovered section (can take up to 5 minutes) 
+# or add the device manually by choosing “ESPHome” from the integration overview 
+#  and entering “<NODE_NAME>.local” or the IP address of the unit in the “Host” field.
+
+# TRIGGER: on_client_connected, on_client_disconnected
+
+# CONDITIONS: api.connected , 
+#  This Condition checks if at least one client is connected to the ESPHome native API.
+
+# ACTIONS: (after on_xxx:  homeassistant.event, homeassistant.tag_scanned, homeassistant.action
+
+# Allow the device to make Home Assistant service calls. 
+# Before using any of the actions below, you’ll need to tell Home Assistant to allow your device to perform actions.
+#   HA esphome integration -> device -> configure -> allow
+       #Allow the device to perform Home Assistant actions.
+       #When enabled, ESPHome devices can perform Home Assistant actions, such as calling services or sending events. Only enable this if you trust the device
+
+# Starting with ESPHome 2025.10.0, you can configure actions to receive and process responses from Home Assistant using capture_response, on_success, and on_error. 
+
+# LAMBDA: id(api_id).is_connected().
+
+
+globals:
+  # set by on_client_connected/disconnected 
+  
+  - id: ha_connected   # ha_connected used by lvgl button
+    type: bool
+    initial_value: 'false'
+    
+
+api:
+#  password: "1234"
+
+  # ESPHome will automatically reboot periodically if no connection is made to its API
+  # The amount of time to wait before rebooting when no client connects to the API.
+  # NOTE reboot_timeout also exist for wifi component
+  reboot_timeout: 0s # 0sec = disable
+  
+  
+  id: api_id
+  
+  # This trigger is activated each time a client connects to the API. Two variables of type std:
+  # will excecute homeassistant.event and homeassistant.action
+  on_client_connected:
+
+    - logger.log: "on_client_connected native api connected"
+    - logger.log:
+        format: "Client %s connected to API with IP %s"
+        args: [ "client_info.c_str()", "client_address.c_str()"] # 2 variable type std::string 
+ 
+    # https://esphome.io/automations/actions/
+    - if:
+        condition:
+          api.connected:
+        then:
+          - logger.log: "api.connected condition is true"
+        else:
+          - logger.log: "api.connected condition is not true. SHOULD NOT OCCURS"
+          
+          
+#[09:59:09.662][D][api:277]: Accept 192.168.1.221
+#[09:59:09.673][D][api.connection:2669]: Home Assistant 2026.1.0 (192.168.1.221): connected
+#[09:59:09.679][D][main:904]: on_client_connected native api connected
+#[09:59:09.684][D][main:907]: Client Home Assistant 2026.1.0 connected to API with IP 192.168.1.221
+#[09:59:09.690][D][main:915]: api.connected condition is true
+
+
+#[09:59:09.698][W][api:458]: Home Assistant event 'esphome.api_connected' dropped; client has not subscribed to actions (yet)
+    
+    
+    - globals.set:
+        id: ha_connected
+        value: 'true'
+
+              
+
+    ################
+    # send native api EVENTS to HA 
+    ################
+   
+    # NOTE: dropped if no HA automation waiting
+    # [W][api:458]: Home Assistant event 'esphome.api_connected' dropped; client has not subscribed to actions (yet)
+    
+    #- homeassistant.event:
+    #    event: esphome.api_connected # must begin with esphome.
+    #    data: # static
+    #      message: "home assistant native api event. esphome.api_connected"
+    
+
+                
+  on_client_disconnected:
+    - logger.log: "on_client_disconnected native api disconnected"
+    - globals.set:
+        id: ha_connected
+        value: 'false'
+    
+
+
+####################
+# Status Binary Sensor
+##################### 
+
+# The Status Binary Sensor exposes the node state (if it’s connected to via MQTT/native API) for Home Assistant.
+# status shows in HA Diagnostics tile
+# https://esphome.io/components/binary_sensor/status/
+
+binary_sensor:
+          
+  - platform: status
+    name: "status HA connectivity"  
+    id: ha_status  # to access this in lambda
+    icon: mdi:check-network-outline
+    entity_category: diagnostic
+    
+    # WARNING 'status HA/MQTT connectivity' contains '/' which is reserved as a URL path separator. Automatically replacing with 'status HA⁄MQTT connectivity' (Unicode FRACTION SLASH). 
+    # Please update your configuration. This will become an error in ESPHome 2026.7.0.
+    
+# see ha_actions, ha_sensors; ha_custom_event

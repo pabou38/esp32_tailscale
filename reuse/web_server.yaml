@@ -1,0 +1,164 @@
+
+   
+###############
+# web server
+###############       
+
+# https://esphome.io/components/web_server/
+
+# https://esphome.io/components/web_server#config-webserver-version-3-options
+
+# disable for ble proxy ? crash and reboot
+# The web_server component creates a simple web server on the node that can be accessed through any browser and a simple REST API. 
+# Please note that enabling this component will take up a lot of memory and may decrease stability, especially on ESP8266.
+
+web_server:
+
+  port : 80
+  
+  # To explicitly disable OTA updates for the web server while keeping them enabled for captive portal 
+  #  (useful when captive portal is configured since it automatically enables web server OTA)
+  # The 'ota' option in 'web_server' only accepts 'false' to disable OTA. To enable OTA, please use the new OTA platform structure instead:
+  #ota: false 
+  
+  # Version 1 displays as a table.  No internet/intranet required on the clients (all assets are inlined, compressed and served from flash)
+  # Version 2 uses web components and has more functionality. 
+  # Version 3 uses HA-Styling. Defaults to 2.
+  version: 3
+  
+  # Whether internal entities should be displayed on the web interface. Defaults to false.
+  include_internal: true
+  
+  # Turn on or off the log feature inside the web server. When enabled, the device also streams logs over the /events endpoint, so esphome logs can view logs over the network 
+  #  on devices that have no native API configured. Defaults to true.
+  log: true
+  
+  # Explicitly disable OTA updates through the web server interface. Only accepts false
+  # you want OTA updates to be available only through the captive portal. Since captive_portal automatically loads the web server OTA platform
+  #ota: false  
+  
+  
+  # can access with name.local:80  
+  
+  #  Include supporting javascript locally allowing it to work without internet access.
+  # No internet/intranet required on the clients (all assets are inlined, compressed and served from flash): 
+  
+  ##### bummer
+  # true and NO js_include seems to prevent web server to work 
+  # true and js_include allow web server to work on 192.168.4.1 BUT mess with captive portal ???
+  # false: the .js is fetched from internet, so only if wifi is ON and internet is available, but web server NEED wifi anyway, and app may need internet
+  
+  local: false
+  
+  ############
+  # local ressources
+  ############
+  ###### this is for web server interface, not captive portal interface
+  # issue is with downloading https://oi.esphome.io/v2/www.js dependency which is not possible on a captive portal without Internet connectivity.
+  # Web_server: js_include and js_url
+  
+  # Copy https://oi.esphome.io/v2/www.js to a V2 folder in your yaml folder.
+  # curl "https://oi.esphome.io/v3/www.js" > www_v3.js
+  # can download v2 directly from https://esphome.io/components/web_server/#advanced-usage
+  
+  # Path to local file to be included in web server index page. Contents of this file will be served as /0.js and used as JS script by internal webserver. 
+  # Useful when building device without internet access, where you want to use built-in AP and webserver.
+  
+  # CSS and JS URL’s are set to empty value, so no internet access is needed for this device to show it’s web interface. 
+  # V2 embeds the css within the js file so is not required, however you could include your own CSS.
+  #js_include: "./reuse/www_v3.js"
+  #js_url: ""
+  
+
+  #################
+  # entity sorting
+  #################
+  # https://esphome.io/components/web_server/#entity-sorting
+  # You can set a sorting_weight on each entity. Smaller numbers will be displayed first, defaults to 50
+  
+  #  config done in entity itself (eg sensor)
+  # name: "My Sensor 2"
+  # web_server:
+  #    sorting_weight: -1 # Smaller numbers will be displayed first
+  
+  
+  # NOTE: can add additional in app specific packages
+  
+  ##################
+  # entity grouping
+  ##################
+  # https://esphome.io/components/web_server/#entity-grouping
+  # grouping of entities in custom groups. Groups can be sorted by providing a sorting_weight
+  # Groups with a smaller sorting_weight will be displayed first.
+  
+  #  SEPARATE pannel in web ui (sensor and control, configuration, diagnostic)
+  #  name is tab name in UI
+  
+  #   config done in entity itself (eg sensor)
+  
+  # name: "My Sensor 2"
+  # web_server:
+  #    sorting_group_id: -1 # Smaller numbers will be displayed first
+  
+  sorting_groups:
+    - id: sorting_group_10
+      name: "web sorting group 10"
+      sorting_weight: 10  # Groups with a smaller sorting_weight will be displayed first.
+      
+    - id: sorting_group_20
+      name: "web sorting group 20"
+      sorting_weight: 20
+      
+      
+    - id: sorting_group_30
+      name: "web sorting group 20"
+      sorting_weight: 30
+      
+  #   config done in entity itself (eg sensor)
+  
+  # name: "My Sensor 2"
+  # web_server:
+  #    sorting_group_id: sorting_group_10 # Groups with a smaller sorting_weight will be displayed first. definition in web_server.yaml
+  
+            
+            
+#[08:40:46.298][C][web_server:418]: Web Server:
+#[08:40:46.298][C][web_server:418]:   Address: epaper-c3-1.local:80
+
+###########################
+# real time event source and REST API.
+###########################
+
+# access ESPhome  <name>.local/   using mDNS  eg tailscale-1.local
+
+# https://esphome.io/web-api/#api-rest
+
+
+
+
+# https://esphome.io/web-api/#event-source-api
+
+# https://esphome.io/web-api/#rest-api
+
+# http://tailscale-1.local/sensor/ESP32%20Internal%20Temperature
+# {"id":"sensor/ESP32 Internal Temperature","value":34.2,"state":"34.2 °C"}
+                                                                              
+# http://tailscale-1.local/binary_sensor/is%20NAS%20up
+# {"id":"binary_sensor/is NAS up","value":false,"state":"OFF"}
+# state: The text-based state of the binary sensor as a string.
+# value: The binary (true /false ) state of the binary sensor.
+
+
+#PS C:\Users\HP> curl http://tailscale-1.local/binary_sensor/is%20NAS%20up
+#{"id":"binary_sensor/is NAS up","value":false,"state":"OFF"}
+
+# curl -s http://tailscale-1.local/binary_sensor/is%20NAS%20up | jq -r '.state'    OFF
+
+# -s silences curl's progress meter; jq -r (raw output) removes the surrounding quotes so the value is usable as a normal string
+
+
+#pabou@ds218:~$ [ $(curl -s http://192.168.1.69/binary_sensor/is%20NAS%20up | jq -r '.state') == ON ]
+#pabou@ds218:~$ echo $?
+
+
+#  if [ $(curl -s http://192.168.1.69/binary_sensor/is%20NAS%20up | jq -r '.state') == ON ] ; then echo "is on"; else echo "NOT on" ; fi

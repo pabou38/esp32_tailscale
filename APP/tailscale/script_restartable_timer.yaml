@@ -1,0 +1,165 @@
+
+    
+###############
+# SCRIPT 
+###############
+
+#https://esphome.io/components/script.html
+
+
+script:
+
+####################
+# restartable timer
+###################
+
+# starts "timer" using delay, when delay expires, call a given SCRIPT
+# mode: restart, so calling again "restart" timer
+# update duty time (aka running time) sensor (in sec)
+#     running time , last running time 
+# binary sensor is timer running
+
+# SOMEHOW generic, need to customize called script and web sorting
+
+
+
+# https://esphome.io/components/sensor/duty_time/
+
+  - id: script_restartable_timer
+    mode: restart   
+    
+    parameters:
+      delay_sec: int    
+    
+    then:    # list of ACTIONS
+     
+      - logger.log:
+          format: '(re)start with delay %d sec'
+          args:
+            - delay_sec
+          tag: "script_restartable_timer"
+       
+
+      ###############
+      # start duty timer
+      ###############       
+      - sensor.duty_time.start: timer_duty_time
+      
+      # timer is running      
+      - binary_sensor.template.publish:
+          id: timer_running
+          state: ON
+
+      ###############
+      # delay
+      ###############
+      # When using a lambda call, you should return the delay value in milliseconds.
+      - delay: !lambda return (delay_sec*1000) ;  
+      
+      
+      ###################
+      # timer EXPIRED
+      ###################
+      - logger.log: "!!!! restartable timer has EXPIRED"       
+      
+      ###############
+      # stop duty time
+      ###############   
+
+      - binary_sensor.template.publish:
+          id: timer_running
+          state: OFF   
+
+      # otherwize the duty time keeps accumulating, eg 60sec, 120sec
+      - sensor.duty_time.stop: timer_duty_time 
+      - sensor.duty_time.reset: timer_duty_time   
+
+
+      ###############
+      # SHUTDOWN script to execute when timer has expired 
+      ###############
+      # web UI updated in this SCRIPT
+      # param not used
+      
+      - script.execute:     
+          id: script_shutdown_nas
+          param_int: !lambda 'return(60);' 
+          param_str: "DSM web API" 
+
+       
+
+# http request fails but NAS still stop !!
+
+#[09:13:20.163][D][main:060]: !!!! restartable timer has EXPIRED
+#[09:13:20.170][D][script_shutdown NAS:091]: shutdown NAS 60 , DSM web API
+#[09:13:20.172][D][main:057]: esphome template binary sensor homeassistant prevent is NOT true (could be unavailable, unknown ..?). shutdown NAS
+#[09:13:20.798][E][http_request:221]: HTTP Request failed; URL: http://192.168.1.187:13840/shutdown; Code: -1
+      
+
+#######################
+# duty Time
+#######################   
+
+# https://esphome.io/components/sensor/duty_time/   
+      
+      
+# The duty_time sensor allows you to track the total duty time of some object, 
+# for example, a light bulb, in seconds.
+#  Able to calculate the last turn-on time when an optional sensor last_time is included in the configuration.
+      
+# accumulate duty time (ie time ON) based on value of a binary sensor.
+#      here this binary sensor is a template
+#      set to on before delay
+#      set to off after delay
+# duty time sensor need to be explicitly started ?
+#       start before delay. stop and reset after delay
+#       duty time sensor "accumulate", here it is reset every delay cycle
+
+sensor:
+  - platform: duty_time
+    id: timer_duty_time
+    name: session timer  # real time running time. 
+    # reset to 0 when button pressed
+    # updated every 15 sec
+    # when delay expired. reset to 0 and stays there
+    
+    #  The ID of the binary_sensor to track the duty time. May not be used with lambda.
+    sensor: timer_running
+    
+    # Lambda that will be called in a loop to get the current state of the tracked object. May not be used with sensor.
+    #lambda: "return id(my_climate).mode != CLIMATE_MODE_OFF;"    
+  
+    restore: false
+    update_interval: 15s #(Optional, Time): The update interval. Defaults to 60s. FOT DUTY TIME , not for source sensor
+    
+    unit_of_measurement: "sec"  
+    accuracy_decimals: 0
+    
+    web_server:
+      sorting_group_id: sorting_timer
+    
+    # Information of the last switch-on time sensor
+    # not timestamp, but duration of last ON, ie 60sec
+    last_time: 
+      name: session timer last running time
+      icon: mdi:wrench-clock
+      unit_of_measurement: "sec"  
+      accuracy_decimals: 0
+      web_server:
+        sorting_group_id: sorting_timer
+      
+  
+      
+# template binary sensor used by dudy time
+# set to ON OFF in script around delay     
+binary_sensor:
+
+  - platform: template
+    name: "timer running ?"
+    id: timer_running # to access from outside
+    icon: mdi:timer-check-outline
+    device_class: running
+    
+    web_server:
+      sorting_group_id: sorting_timer
+   
